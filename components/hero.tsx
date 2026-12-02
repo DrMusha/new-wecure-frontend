@@ -14,7 +14,7 @@ export function Hero() {
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Online pharmacy in Zambia
             </p>
             <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-950 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">
-              Find the health essentials you need.
+              Your trusted pharmacy for everyday health.
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-ink-900/65 sm:text-lg sm:leading-8 lg:mx-0">
               Search medicines, wellness products, and everyday care, then order securely in a few simple steps.

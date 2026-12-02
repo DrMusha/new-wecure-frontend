@@ -10,7 +10,7 @@ export default function ContactPage() {
         <PageShell
           eyebrow="Contact"
           title="Talk to the team."
-          description="Start with the product catalog or your account. We’re shaping support around the moments customers need it most."
+          description="Call +260 771 230 217, email info@wecurepharmacy.com, or visit Avondale, Chalala, or Cairo Road. Our pharmacy team is available 24/7."
         />
       </main>
       <SiteFooter />
