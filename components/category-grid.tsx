@@ -17,22 +17,18 @@ function getFallbackGradient(index: number) {
 
 export async function CategoryGrid() {
   const categories = await listCategories().catch(() => []);
-  const categoryCandidates = categories.slice(0, 6).filter((category) => category?.id);
-  // Keep the visual rhythm deliberate: the section renders category pairs only.
-  const visibleCategories = categoryCandidates.length % 2 === 0
-    ? categoryCandidates
-    : categoryCandidates.slice(0, -1);
+  const visibleCategories = categories.slice(0, 6).filter((category) => category?.id);
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">Browse by need</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">Shop by category</p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink-950 sm:text-4xl">
-              Shop your way to the right product.
+              Find what you need, faster.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-7 text-ink-900/65 sm:text-base">
-              Choose a category to open a focused product list, then search or add items straight to your bag.
+              Start with a category, then search or add items straight to your bag.
             </p>
           </div>
 

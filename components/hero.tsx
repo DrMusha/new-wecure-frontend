@@ -5,8 +5,7 @@ import { HomepageProductSearch } from "@/components/homepage-product-search";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-[linear-gradient(180deg,#eff6ff_0%,#ffffff_70%)]">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.14),transparent_28%),radial-gradient(circle_at_right,rgba(191,219,254,0.4),transparent_32%)]" />
+    <section className="relative overflow-hidden bg-white">
       <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-12">
         <div className="grid w-full items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8">
           <div className="mx-auto max-w-2xl text-center lg:mx-0 lg:text-left">

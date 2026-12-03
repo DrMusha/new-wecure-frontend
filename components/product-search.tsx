@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { getProductSuggestions, type ProductSuggestion } from "@/lib/backend";
@@ -20,6 +20,10 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
   const [query, setQuery] = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<ProductSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const rootRef = useRef<HTMLFormElement>(null);
+  const listboxId = useId();
 
   useEffect(() => {
     setQuery(defaultValue);
@@ -30,6 +34,8 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
     if (term.length < MIN_SEARCH_LENGTH) {
       setSuggestions([]);
       setLoading(false);
+      setIsOpen(false);
+      setActiveIndex(-1);
       return;
     }
 
@@ -38,7 +44,11 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
       setLoading(true);
       try {
         const results = await getProductSuggestions(term, 8);
-        if (current) setSuggestions(results);
+        if (current) {
+          setSuggestions(results);
+          setIsOpen(true);
+          setActiveIndex(-1);
+        }
       } catch {
         if (current) setSuggestions([]);
       } finally {
@@ -52,12 +62,33 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
     };
   }, [query]);
 
+  useEffect(() => {
+    function closeWhenOutside(event: PointerEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setIsOpen(false);
+    }
+    document.addEventListener("pointerdown", closeWhenOutside);
+    return () => document.removeEventListener("pointerdown", closeWhenOutside);
+  }, []);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     if (!query.trim()) event.preventDefault();
+    setIsOpen(false);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    const count = suggestions.length;
+    if (event.key === "Escape") { setIsOpen(false); setActiveIndex(-1); return; }
+    if (!isOpen || count === 0) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); setActiveIndex((index) => (index + 1) % count); }
+    if (event.key === "ArrowUp") { event.preventDefault(); setActiveIndex((index) => (index <= 0 ? count - 1 : index - 1)); }
+    if (event.key === "Enter" && activeIndex >= 0) {
+      event.preventDefault();
+      window.location.assign(`/products/${suggestions[activeIndex].id}`);
+    }
   }
 
   return (
-    <form action="/products" onSubmit={submit} className={cn("relative", className)}>
+    <form ref={rootRef} action="/products" onSubmit={submit} className={cn("relative", className)}>
       <label htmlFor={id} className="sr-only">Search medicines and products</label>
       <div className={cn("flex items-center border border-ink-900/10 bg-white p-1.5 shadow-sm transition focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-100", prominent ? "rounded-full px-2 py-2 shadow-[0_18px_45px_-30px_rgba(15,23,42,0.45)]" : "rounded-2xl")}>
         <Search className={cn("ml-2 shrink-0 text-brand-600", prominent ? "h-5 w-5 sm:ml-3" : "h-4 w-4")} aria-hidden="true" />
@@ -67,23 +98,30 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onFocus={() => query.trim().length >= MIN_SEARCH_LENGTH && setIsOpen(true)}
+          onKeyDown={handleKeyDown}
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
+          aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
           placeholder="Search medicines"
           autoComplete="off"
           className={compact ? "min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-ink-900/40" : prominent ? "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/40 sm:px-4 sm:text-lg" : "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/40"}
         />
         {query ? (
-          <button type="button" onClick={() => setQuery("")} className="rounded-full p-1 text-ink-900/45 hover:bg-sand-100" aria-label="Clear search">
+          <button type="button" onClick={() => { setQuery(""); setIsOpen(false); }} className="rounded-full p-1 text-ink-900/45 hover:bg-sand-100" aria-label="Clear search">
             <X className="h-4 w-4" />
           </button>
         ) : null}
         {!compact ? <button type="submit" className={cn("bg-brand-600 text-sm font-semibold text-white transition hover:bg-brand-700", prominent ? "rounded-full px-5 py-2.5" : "rounded-xl px-4 py-2")}>Search</button> : null}
       </div>
-      {query.trim().length >= MIN_SEARCH_LENGTH ? (
-        <div className="absolute z-50 mt-2 max-h-80 w-full overflow-y-auto rounded-2xl border border-ink-900/10 bg-white p-1.5 shadow-xl">
+      {isOpen && query.trim().length >= MIN_SEARCH_LENGTH ? (
+        <div id={listboxId} role="listbox" aria-label="Product suggestions" className="absolute z-[60] mt-2 max-h-80 w-full overflow-y-auto rounded-2xl border border-ink-900/10 bg-white p-1.5 shadow-xl">
           {loading ? <p className="px-3 py-3 text-sm text-ink-900/55">Finding products…</p> : null}
           {!loading && suggestions.length === 0 ? <p className="px-3 py-3 text-sm text-ink-900/55">No matches yet. Search the full catalog instead.</p> : null}
-          {!loading && suggestions.map((product) => (
-            <Link key={product.id} href={`/products/${product.id}`} className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink-900 hover:bg-brand-50 hover:text-brand-700">
+          {!loading && suggestions.map((product, index) => (
+            <Link key={product.id} id={`${listboxId}-${index}`} role="option" aria-selected={activeIndex === index} href={`/products/${product.id}`} onClick={() => setIsOpen(false)} className={cn("flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink-900 hover:bg-brand-50 hover:text-brand-700", activeIndex === index && "bg-brand-50 text-brand-700")}>
               <span className="truncate">{product.name}</span>
               <span className="shrink-0 text-xs text-ink-900/50">View product</span>
             </Link>

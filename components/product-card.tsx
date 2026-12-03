@@ -16,12 +16,12 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
   return (
     <article className="group relative flex min-w-0 h-full flex-col rounded-[1.25rem] border border-sand-200 bg-sand-50 p-2 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-[2rem] sm:p-4">
       {product.isPrescription ? (
-        <div className="absolute left-3 top-3 z-10 rounded-full bg-coral-50 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.1em] text-red-700 ring-1 ring-inset ring-coral-200 sm:left-5 sm:top-5 sm:px-2.5 sm:text-[10px]">
+        <div className="absolute left-3 top-3 z-10 max-w-[46%] truncate rounded-full bg-coral-50 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-red-700 ring-1 ring-inset ring-coral-200 sm:left-5 sm:top-5 sm:max-w-none sm:px-2.5">
           Prescription
         </div>
       ) : null}
       {hasPromotion ? (
-        <div className="absolute right-3 top-3 z-10 rounded-full bg-emerald-600 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.1em] text-white shadow-sm sm:right-5 sm:top-5 sm:px-2.5 sm:text-[10px]">
+        <div className="absolute right-3 top-3 z-10 max-w-[46%] truncate rounded-full bg-emerald-600 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-sm sm:right-5 sm:top-5 sm:max-w-none sm:px-2.5">
           {product.promotionLabel || `Save ZMW ${savings.toFixed(2)}`}
         </div>
       ) : null}
@@ -42,7 +42,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
 
       <div className="mt-2 flex min-w-0 flex-1 flex-col rounded-[1rem] border border-white/90 bg-white p-2.5 shadow-[0_18px_45px_-38px_rgba(15,23,42,0.65)] sm:mt-3 sm:rounded-[1.5rem] sm:p-5">
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate text-[9px] font-bold uppercase tracking-[0.12em] text-brand-600 sm:text-[11px] sm:tracking-[0.2em]">
+          <p className="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-brand-600 sm:tracking-[0.2em]">
             {categoryName || "Product"}
           </p>
           <h3 className="mt-1.5 line-clamp-2 min-h-9 break-words text-[13px] font-bold leading-[1.15rem] text-ink-950 sm:mt-2 sm:min-h-12 sm:text-lg sm:leading-6">
@@ -59,7 +59,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
           <AddToCartButton
             product={product}
             compact
-            className="h-10 w-full min-w-0 rounded-full border border-ink-950 bg-white px-2 text-[11px] font-bold !text-black hover:border-brand-400 hover:bg-brand-50 hover:!text-black sm:h-11 sm:px-5 sm:text-sm"
+            className="h-11 w-full min-w-0 rounded-full border border-ink-950 bg-white px-2 text-sm font-bold !text-black hover:border-brand-400 hover:bg-brand-50 hover:!text-black sm:px-5"
           />
         </div>
 

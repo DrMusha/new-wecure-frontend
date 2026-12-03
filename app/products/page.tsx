@@ -19,6 +19,8 @@ type ProductsPageProps = {
     page?: string | string[];
     search?: string | string[];
     categoryId?: string | string[];
+    sort?: string | string[];
+    prescription?: string | string[];
   }>;
 };
 
@@ -32,7 +34,7 @@ function getPage(value: string | string[] | undefined) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 }
 
-function buildPageHref(page: number, search: string, categoryId: string) {
+function buildPageHref(page: number, search: string, categoryId: string, sort: string, prescription: string) {
   const params = new URLSearchParams();
   if (page > 1) {
     params.set("page", String(page));
@@ -41,6 +43,8 @@ function buildPageHref(page: number, search: string, categoryId: string) {
     params.set("search", search);
   }
   if (categoryId) params.set("categoryId", categoryId);
+  if (sort) params.set("sort", sort);
+  if (prescription) params.set("prescription", prescription);
   const query = params.toString();
   return `/products${query ? `?${query}` : ""}`;
 }
@@ -55,8 +59,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const currentPage = getPage(resolvedSearchParams?.page);
   const search = getSearchParam(resolvedSearchParams?.search);
   const categoryId = getSearchParam(resolvedSearchParams?.categoryId);
+  const sort = getSearchParam(resolvedSearchParams?.sort);
+  const prescription = getSearchParam(resolvedSearchParams?.prescription);
   const [productPage, categories] = await Promise.all([
-    listProductsPage({ status: "published", search, categoryId, page: currentPage, pageSize: PAGE_SIZE }).catch(() => ({
+    listProductsPage({ status: "published", search, categoryId, sort, prescription, page: currentPage, pageSize: PAGE_SIZE }).catch(() => ({
       items: [],
       page: currentPage,
       pageSize: PAGE_SIZE,
@@ -96,13 +102,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <section className="mt-10 rounded-[1.75rem] border border-sand-200 bg-white/90 p-4 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.4)] sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink-900"><SlidersHorizontal className="h-4 w-4 text-brand-600" /> Browse by category</div>
-            {(search || categoryId) ? <Link href="/products" className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"><X className="h-4 w-4" /> Clear filters</Link> : null}
+            {(search || categoryId || sort || prescription) ? <Link href="/products" className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"><X className="h-4 w-4" /> Clear filters</Link> : null}
           </div>
           <div className="mt-4 hidden flex-wrap gap-2 sm:flex">
-            <Link href={search ? `/products?search=${encodeURIComponent(search)}` : "/products"} className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${!categoryId ? "border-ink-950 bg-ink-950 text-white" : "border-sand-200 bg-sand-50 text-ink-800 hover:border-brand-200 hover:text-brand-700"}`}>All products</Link>
+            <Link href={buildPageHref(1, search, "", sort, prescription)} className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${!categoryId ? "border-ink-950 bg-ink-950 text-white" : "border-sand-200 bg-sand-50 text-ink-800 hover:border-brand-200 hover:text-brand-700"}`}>All products</Link>
             {validCategories.map((category) => {
               const params = new URLSearchParams();
               if (search) params.set("search", search);
+              if (sort) params.set("sort", sort);
+              if (prescription) params.set("prescription", prescription);
               params.set("categoryId", category.id);
               return <Link key={category.id} href={`/products?${params}`} className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${categoryId === category.id ? "border-brand-600 bg-brand-600 text-white" : "border-sand-200 bg-sand-50 text-ink-800 hover:border-brand-200 hover:text-brand-700"}`}>{category.name || "Untitled category"}</Link>;
             })}
@@ -119,6 +127,13 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               })}
             </div>
           </details>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand-200 pt-4">
+            <span className="mr-1 text-sm font-medium text-ink-900/60">Sort:</span>
+            {[{ value: "", label: "Newest" }, { value: "price_asc", label: "Price: low to high" }, { value: "price_desc", label: "Price: high to low" }].map((option) => (
+              <Link key={option.label} href={buildPageHref(1, search, categoryId, option.value, prescription)} className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${(sort || "") === option.value ? "border-brand-600 bg-brand-600 text-white" : "border-sand-200 bg-white text-ink-800 hover:border-brand-200 hover:text-brand-700"}`}>{option.label}</Link>
+            ))}
+            <Link href={buildPageHref(1, search, categoryId, sort, prescription === "true" ? "" : "true")} className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${prescription === "true" ? "border-coral-300 bg-coral-50 text-red-700" : "border-sand-200 bg-white text-ink-800 hover:border-coral-200 hover:text-red-700"}`}>Prescription only</Link>
+          </div>
         </section>
 
         <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
@@ -126,12 +141,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             <p className="text-lg font-semibold text-ink-950">{search ? `Results for “${search}”` : activeCategory ? activeCategory.name : "All products"}</p>
             <p className="mt-1 text-sm text-ink-900/60">{productPage.total} {productPage.total === 1 ? "product" : "products"} found{activeCategory ? ` in ${activeCategory.name}` : ""}.</p>
           </div>
-          {categoryId ? <span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">{activeCategory?.name || "Category filter"}</span> : null}
+          <div className="flex flex-wrap gap-2">{categoryId ? <span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">{activeCategory?.name || "Category filter"}</span> : null}{prescription === "true" ? <span className="rounded-full bg-coral-50 px-3 py-1.5 text-sm font-semibold text-red-700">Prescription only</span> : null}</div>
         </div>
 
         {validProducts.length > 0 ? (
           <>
-            <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            <div className="mt-8 grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
               {validProducts.map((product, index) => (
                 <ProductCard
                   key={product.id || `product-${index}`}
@@ -148,7 +163,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 sm:overflow-visible sm:pb-0">
                   {hasPreviousPage ? (
                     <Link
-                      href={buildPageHref(activePage - 1, search, categoryId)}
+                      href={buildPageHref(activePage - 1, search, categoryId, sort, prescription)}
                       className="inline-flex items-center justify-center gap-2 rounded-full border border-ink-900/10 bg-white px-3 py-2 text-sm font-semibold text-ink-900 transition hover:border-brand-300 hover:text-brand-600 sm:px-4"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -156,11 +171,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     </Link>
                   ) : null}
                   <div className="flex items-center gap-1">
-                    {visiblePages(activePage, totalPages).map((page, index, pages) => <span key={page} className="flex items-center gap-1">{index > 0 && page - pages[index - 1] > 1 ? <span className="px-1 text-ink-900/40">…</span> : null}<Link aria-current={page === activePage ? "page" : undefined} href={buildPageHref(page, search, categoryId)} className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-sm font-semibold ${page === activePage ? "bg-ink-950 text-white" : "text-ink-800 hover:bg-brand-50 hover:text-brand-700"}`}>{page}</Link></span>)}
+                    {visiblePages(activePage, totalPages).map((page, index, pages) => <span key={page} className="flex items-center gap-1">{index > 0 && page - pages[index - 1] > 1 ? <span className="px-1 text-ink-900/40">…</span> : null}<Link aria-current={page === activePage ? "page" : undefined} href={buildPageHref(page, search, categoryId, sort, prescription)} className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-sm font-semibold ${page === activePage ? "bg-ink-950 text-white" : "text-ink-800 hover:bg-brand-50 hover:text-brand-700"}`}>{page}</Link></span>)}
                   </div>
                   {hasNextPage ? (
                     <Link
-                      href={buildPageHref(activePage + 1, search, categoryId)}
+                      href={buildPageHref(activePage + 1, search, categoryId, sort, prescription)}
                       className="inline-flex items-center justify-center gap-2 rounded-full border border-ink-900/10 bg-white px-3 py-2 text-sm font-semibold text-ink-900 transition hover:border-brand-300 hover:text-brand-600 sm:px-4"
                     >
                       Next
@@ -174,6 +189,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           <div className="mt-10 rounded-[2rem] border border-dashed border-sand-300 bg-white p-8 text-sm text-ink-900/65">
             <p className="text-lg font-semibold text-ink-950">No matching products yet.</p>
             <p className="mt-2 max-w-md leading-6">Try another product name, choose a different category, or return to the full catalog.</p>
+            {validCategories.length > 0 ? <div className="mt-4 flex flex-wrap gap-2">{validCategories.slice(0, 3).map((category) => <Link key={category.id} href={buildPageHref(1, "", category.id, "", "")} className="rounded-full bg-sand-100 px-3 py-1.5 text-sm font-semibold text-ink-800 hover:bg-brand-50 hover:text-brand-700">{category.name}</Link>)}</div> : null}
             <Link href="/products" className="mt-5 inline-flex rounded-full bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">Browse all products</Link>
           </div>
         )}

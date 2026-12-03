@@ -18,7 +18,7 @@ const companyLinks = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-brand-100 bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_32%)] text-ink-950 sm:mt-20">
+    <footer className="mt-16 border-t border-sand-200 bg-white text-ink-950 sm:mt-20">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="grid gap-10 border-b border-sand-200 pb-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.8fr_0.8fr_1.25fr] lg:gap-8 lg:pb-12">
           <div className="max-w-sm">

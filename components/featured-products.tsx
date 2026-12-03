@@ -11,18 +11,18 @@ async function getFeaturedProducts() {
 export function FeaturedProducts() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-      <div className="rounded-[2rem] border border-brand-100 bg-[radial-gradient(circle_at_top_right,rgba(191,219,254,0.72),transparent_27%),linear-gradient(180deg,#f8fbff_0%,#ffffff_42%)] p-5 shadow-sm sm:rounded-[2.5rem] sm:p-7 lg:p-8">
-        <div className="flex flex-col gap-5 border-b border-brand-100 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-7">
+      <div className="border-y border-sand-200 bg-white py-8 sm:py-10">
+        <div className="flex flex-col gap-5 border-b border-sand-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-7">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Popular essentials
+              Popular right now
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink-950 sm:text-4xl">
-              Featured items, ready when you are.
+              Everyday essentials, ready when you are.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-7 text-ink-900/65 sm:text-base">
-              A considered selection of products customers come back for—add them to your bag in a tap or explore the details first.
+              Frequently chosen essentials—add them to your bag in a tap or explore the details first.
             </p>
           </div>
           <Link
