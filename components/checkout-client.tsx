@@ -147,7 +147,19 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
         </div>
       </aside>
 
-      <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
+      {order.requiresReview ? (
+        <SectionMessage
+          title="Prescription review required"
+          description="Thank you for your order. A member of the WeCure Pharmacy team will review your prescription and contact you shortly to confirm medicine availability, pricing and payment before your order is processed."
+        />
+      ) : order.paymentEligible === false ? (
+        <SectionMessage
+          title="Delivery charges need confirmation"
+          description="Delivery charges for locations outside Lusaka vary between K35 and K99 depending on your location. A member of the WeCure Pharmacy team will contact you shortly to confirm your delivery charges before processing your order."
+        />
+      ) : (
+        <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
+      )}
     </div>
   );
 }

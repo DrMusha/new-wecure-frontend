@@ -12,6 +12,7 @@ import { AuthMessage } from "@/components/auth-message";
 import { SiteHeader } from "@/components/site-header";
 import { login } from "@/lib/backend";
 import { saveAuthSession } from "@/lib/session";
+import { safeInternalPath } from "@/lib/checkout-resume";
 
 export function AuthLoginClient() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export function AuthLoginClient() {
       });
       setMessage("Signed in successfully.");
       const nextPath = searchParams?.get("next");
-      router.push(nextPath?.startsWith("/") ? nextPath : "/account");
+      router.push(safeInternalPath(nextPath, "/account"));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -73,6 +74,7 @@ export function AuthLoginClient() {
         title="Welcome back"
         description="Sign in to manage orders, checkout, and your medical card."
         mode="login"
+        nextPath={safeInternalPath(searchParams?.get("next"), "") || undefined}
         topContent={
           <div className="flex justify-center">
             <BrandMark href="/" />

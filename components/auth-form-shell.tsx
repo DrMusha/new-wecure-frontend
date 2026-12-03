@@ -9,13 +9,14 @@ type AuthFormShellProps = {
   children: ReactNode;
   mode: "login" | "register" | "reset" | "password" | "verify";
   topContent?: ReactNode;
+  nextPath?: string;
 };
 
-export function AuthFormShell({ eyebrow, title, description, children, mode, topContent }: AuthFormShellProps) {
+export function AuthFormShell({ eyebrow, title, description, children, mode, topContent, nextPath }: AuthFormShellProps) {
   return (
     <FormShell eyebrow={eyebrow} title={title} description={description} topContent={topContent}>
       {children}
-      <AuthLinks mode={mode} />
+      <AuthLinks mode={mode} nextPath={nextPath} />
     </FormShell>
   );
 }

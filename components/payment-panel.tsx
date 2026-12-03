@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, LoaderCircle, ShieldCheck, Smartphone, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CreditCard, LoaderCircle, ShieldCheck, Smartphone, TriangleAlert } from "lucide-react";
 import { AuthMessage } from "@/components/auth-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,6 @@ type PaymentPanelProps = {
 type PaymentForm = {
   currency: string;
   accountNumber: string;
-  backUrl: string;
   narration: string;
   referenceData: string;
   firstName: string;
@@ -46,10 +45,9 @@ type NetworkBadge = {
   iconClassName: string;
 };
 
-const emptyForm = (backUrl: string): PaymentForm => ({
+const emptyForm = (): PaymentForm => ({
   currency: "ZMW",
   accountNumber: "",
-  backUrl,
   narration: "WeCure pharmacy payment",
   referenceData: "",
   firstName: "",
@@ -68,11 +66,16 @@ const supportedNetworks: NetworkBadge[] = [
   { name: "Zamtel", className: "bg-green-600 text-white", iconClassName: "bg-white/15 text-white" },
 ];
 
+type PaymentMethod = "mobile_money" | "card";
+
+const cardPaymentsEnabled = process.env.NEXT_PUBLIC_CARD_PAYMENTS_ENABLED === "true";
+
 export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps) {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [form, setForm] = useState<PaymentForm>(emptyForm(""));
+  const [form, setForm] = useState<PaymentForm>(emptyForm());
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("mobile_money");
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,10 +87,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
   useEffect(() => {
     const nextToken = getAuthToken();
     setToken(nextToken);
-    if (typeof window !== "undefined") {
-      const nextBackUrl = `${window.location.origin}/orders/${orderId}`;
-      setForm(emptyForm(nextBackUrl));
-    }
+    setForm(emptyForm());
   }, [orderId]);
 
   useEffect(() => {
@@ -121,7 +121,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
   }, [orderId, token]);
 
   const latestPayment = useMemo(() => payments[0] || null, [payments]);
-  const hasStartedPayment = pending || Boolean(latestPayment);
+  const hasStartedPayment = pending || Boolean(latestPayment && latestPayment.status !== "failed");
   const isProcessing = pending || latestPayment?.status === "initiated" || latestPayment?.status === "pending";
   const isSuccessful = latestPayment?.status === "successful";
 
@@ -138,6 +138,10 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
         window.dispatchEvent(new CustomEvent("wecure:payment-status", {
           detail: { orderId, payment: updated },
         }));
+        if (updated.nextAction?.type === "redirect" && updated.nextAction.url) {
+          redirectToCardCheckout(updated);
+          return;
+        }
         if (updated.status === "successful") {
           activePaymentID.current = null;
           setPending(false);
@@ -155,6 +159,15 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
         setError(streamError.message);
       },
     );
+  }
+
+  function redirectToCardCheckout(payment: Payment) {
+    if (typeof window === "undefined" || !payment.id || !payment.nextAction?.url) return;
+    const redirectKey = `wecure:card-redirect:${payment.id}`;
+    if (window.sessionStorage.getItem(redirectKey) === payment.nextAction.url) return;
+    window.sessionStorage.setItem(redirectKey, payment.nextAction.url);
+    window.sessionStorage.setItem("wecure:card-payment-id", payment.id);
+    window.location.assign(payment.nextAction.url);
   }
 
   useEffect(() => {
@@ -200,8 +213,16 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
     }
 
     const paymentNumber = form.accountNumber.trim() || form.phoneNumber.trim();
-    if (!paymentNumber) {
+    if (paymentMethod === "mobile_money" && !paymentNumber) {
       setError("Enter the mobile money number you want to pay with.");
+      return;
+    }
+    if (paymentMethod === "card" && !form.phoneNumber.trim()) {
+      setError("Enter a mobile number so Lipila can identify your payment.");
+      return;
+    }
+    if (paymentMethod === "card" && !cardPaymentsEnabled) {
+      setError("Card payments are not available yet.");
       return;
     }
 
@@ -211,17 +232,15 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
     try {
       const payment = await createPayment(token, {
         orderId,
-        channel: "mobile_money",
+        channel: paymentMethod,
         currency: form.currency,
-        accountNumber: paymentNumber,
         email: form.email,
-        backUrl: form.backUrl,
         narration: form.narration,
         referenceData: form.referenceData || orderNumber || orderId,
         customer: {
           firstName: form.firstName,
           lastName: form.lastName,
-          phoneNumber: form.phoneNumber || paymentNumber,
+          phoneNumber: paymentMethod === "card" ? form.phoneNumber : (form.phoneNumber || paymentNumber),
           city: form.city,
           country: form.country,
           address: form.address,
@@ -229,8 +248,9 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
           email: form.email,
         },
       });
-      setMessage(`Payment ${payment.referenceId || payment.id} initiated.`);
+      setMessage(paymentMethod === "card" ? "Preparing secure card checkout..." : `Payment ${payment.referenceId || payment.id} initiated.`);
       setPayments((prev) => [payment, ...prev.filter((item) => item.id !== payment.id)]);
+      if (payment.nextAction?.type === "redirect") redirectToCardCheckout(payment);
       trackPayment(payment);
     } catch (err) {
       setPending(false);
@@ -258,11 +278,11 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Secure mobile money
+            Secure payment
           </div>
-          <h2 className="mt-4 text-2xl font-semibold text-ink-950">Pay with your phone</h2>
+          <h2 className="mt-4 text-2xl font-semibold text-ink-950">Choose how to pay</h2>
           <p className="mt-2 text-sm leading-6 text-ink-900/60">
-            Enter one mobile money number. We detect the network, send a prompt to your phone, and confirm the result here.
+            Pay by mobile money or continue to Lipila’s secure hosted card checkout. WeCure never receives your card details.
           </p>
         </div>
         <Button type="button" variant="secondary" onClick={refreshPayments} disabled={refreshing || pending} className="h-10 self-start rounded-full px-4">
@@ -273,19 +293,30 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
       <PaymentStatusWidget payment={latestPayment} pending={pending} />
       {!isSuccessful && !hasStartedPayment ? (
         <ol className="mt-5 grid gap-2 rounded-[1.25rem] border border-sand-200 bg-white/80 p-4 text-sm text-ink-900/70 sm:grid-cols-3">
-          <li><span className="mr-2 font-semibold text-brand-700">1.</span>Enter your number</li>
-          <li><span className="mr-2 font-semibold text-brand-700">2.</span>Approve the prompt</li>
-          <li><span className="mr-2 font-semibold text-brand-700">3.</span>Stay on this page</li>
+          <li><span className="mr-2 font-semibold text-brand-700">1.</span>Choose a payment method</li>
+          <li><span className="mr-2 font-semibold text-brand-700">2.</span>Approve the provider request</li>
+          <li><span className="mr-2 font-semibold text-brand-700">3.</span>We confirm the result here</li>
         </ol>
       ) : null}
       {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
       {message && !error ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
 
       {!isSuccessful ? (
-        <form id="mobile-money-form" className="mt-6 grid gap-4" onSubmit={handleSubmit}>
-          {!hasStartedPayment ? <><p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Supported networks</p><NetworkBadges /></> : null}
+        <form id="payment-form" className="mt-6 grid gap-4" onSubmit={handleSubmit}>
+          {!hasStartedPayment ? <>
+            <fieldset className={`grid gap-2 ${cardPaymentsEnabled ? "sm:grid-cols-2" : ""}`}>
+              <legend className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Payment method</legend>
+              <button type="button" onClick={() => setPaymentMethod("mobile_money")} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${paymentMethod === "mobile_money" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`} aria-pressed={paymentMethod === "mobile_money"}>
+                <Smartphone className="h-5 w-5 text-brand-700" aria-hidden="true" /><span><span className="block font-semibold">Mobile money</span><span className="block text-xs text-ink-900/60">Approve a prompt on your phone</span></span>
+              </button>
+              {cardPaymentsEnabled ? <button type="button" onClick={() => setPaymentMethod("card")} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${paymentMethod === "card" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`} aria-pressed={paymentMethod === "card"}>
+                <CreditCard className="h-5 w-5 text-brand-700" aria-hidden="true" /><span><span className="block font-semibold">Card</span><span className="block text-xs text-ink-900/60">Enter card details securely with Lipila</span></span>
+              </button> : null}
+            </fieldset>
+            {paymentMethod === "mobile_money" ? <><p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Supported networks</p><NetworkBadges /></> : null}
+          </> : null}
 
-          <div className="space-y-2">
+          {paymentMethod === "mobile_money" ? <div className="space-y-2">
             <label className="text-sm font-semibold text-ink-900">Mobile money number</label>
             <Input
               value={form.accountNumber}
@@ -297,16 +328,16 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
               required
               className="h-14 rounded-2xl border-sand-200 bg-sand-50 text-base shadow-inner shadow-slate-200/30 focus:bg-white"
             />
-          </div>
+          </div> : <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Mobile number</span><Input value={form.phoneNumber} onChange={(e) => setForm((prev) => ({ ...prev, phoneNumber: e.target.value }))} placeholder="0977 000 000" inputMode="tel" autoComplete="tel" disabled={isProcessing} required className="h-12 border-sand-200 bg-white" /><span className="text-xs font-normal text-ink-900/55">Used only to identify this payment. Your card details are entered on Lipila’s secure page.</span></label>}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>First name</span><Input value={form.firstName} onChange={(e) => setForm((prev) => ({ ...prev, firstName: e.target.value }))} placeholder="First name" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
             <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Last name</span><Input value={form.lastName} onChange={(e) => setForm((prev) => ({ ...prev, lastName: e.target.value }))} placeholder="Last name" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
           </div>
           <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Email address</span><Input value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} type="email" placeholder="you@example.com" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
-          <p className="text-xs leading-5 text-ink-900/55">A mobile-money prompt should appear after you send the request. If it does not, check the number and try again.</p>
+          <p className="text-xs leading-5 text-ink-900/55">{paymentMethod === "card" ? "After you continue, you will be redirected to Lipila to enter and authorise your card details." : "A mobile-money prompt should appear after you send the request. If it does not, check the number and try again."}</p>
           <Button type="submit" disabled={isProcessing} className="hidden h-14 rounded-full text-base sm:inline-flex">
-            {isProcessing ? "Awaiting confirmation..." : "Send payment request"}
+            {isProcessing ? "Awaiting confirmation..." : paymentMethod === "card" ? "Continue to secure card checkout" : "Send payment request"}
           </Button>
         </form>
       ) : null}
@@ -318,8 +349,8 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
               <p className="text-xs font-medium text-ink-900/55">Total</p>
               <p className="truncate text-lg font-semibold text-ink-950">ZMW {Number(amount || 0).toFixed(2)}</p>
             </div>
-            <Button type="submit" form="mobile-money-form" disabled={isProcessing} className="h-12 shrink-0 rounded-full px-5">
-              {isProcessing ? "Waiting" : "Pay now"}
+            <Button type="submit" form="payment-form" disabled={isProcessing} className="h-12 shrink-0 rounded-full px-5">
+              {isProcessing ? "Waiting" : paymentMethod === "card" ? "Continue" : "Pay now"}
             </Button>
           </div>
         </div>

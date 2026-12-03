@@ -32,6 +32,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const category = product.categoryId ? await getCategory(product.categoryId).catch(() => null) : null;
   const images = product.images?.length ? product.images : ["/assets/product-placeholder.png"];
   const price = Number(product.price).toFixed(2);
+  const hasPromotion = Boolean(product.originalPrice && product.originalPrice > product.price);
   const status = product.status ? product.status.replace(/-/g, " ") : "published";
   const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
   const categoryLabel = category?.name || "Pharmacy essentials";
@@ -127,7 +128,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-700">
                     Price
                   </p>
+                  {hasPromotion ? <p className="mt-1 text-sm font-medium text-ink-900/45 line-through">ZMW {Number(product.originalPrice).toFixed(2)}</p> : null}
                   <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-950">ZMW {price}</p>
+                  {hasPromotion ? <p className="mt-1 text-xs font-semibold text-emerald-700">{product.promotionLabel || `You save ZMW ${(product.originalPrice! - product.price).toFixed(2)}`}</p> : null}
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700">
                   <CheckCircle2 className="h-4 w-4" />

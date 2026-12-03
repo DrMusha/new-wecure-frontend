@@ -19,9 +19,12 @@ import {
 import {
   createOrder,
   getDeliveryDetails,
+  requestDeliveryQuote,
   saveDeliveryDetails,
+  type DeliveryQuote,
 } from "@/lib/backend";
 import { getAuthToken, getAuthUser } from "@/lib/session";
+import { clearCheckoutResume, getCheckoutResume, resumeCheckoutStep, saveCheckoutResume } from "@/lib/checkout-resume";
 import { ArrowRight, CreditCard, LocateFixed, MapPin, Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 
 type DeliveryState = {
@@ -30,6 +33,8 @@ type DeliveryState = {
   state: string;
   country: string;
   phoneNumber: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 type ActiveCheckoutStep = "bag" | "delivery" | "payment";
@@ -48,6 +53,9 @@ export function BagClient() {
   const [token, setToken] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<DeliveryState>(emptyDelivery);
   const [prescription, setPrescription] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<"delivery" | "pickup">("delivery");
+  const [branchId, setBranchId] = useState("avondale");
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,9 +66,25 @@ export function BagClient() {
   useEffect(() => {
     setCart(getCart());
     setToken(getAuthToken());
+    const checkoutResume = getCheckoutResume();
+    if (checkoutResume) {
+      setDelivery(checkoutResume.delivery);
+      setPrescription(checkoutResume.prescription);
+      setDeliveryMethod(checkoutResume.deliveryMethod);
+      setBranchId(checkoutResume.branchId);
+      setActiveStep(resumeCheckoutStep(checkoutResume));
+      if (checkoutResume.activeStep === "payment") {
+        setMessage("Your delivery details were restored. Please reconfirm delivery charges before payment.");
+      }
+    }
+    const uploadedPrescription = window.sessionStorage.getItem("wecurePrescriptionId");
+    if (uploadedPrescription && !checkoutResume?.prescription) {
+      setPrescription(uploadedPrescription);
+      setMessage("Your prescription is attached and will be reviewed before payment.");
+    }
 
     const savedUser = getAuthUser();
-    if (savedUser?.email) {
+    if (savedUser?.email && checkoutResume?.activeStep !== "payment") {
       setMessage(`Signed in as ${savedUser.email}`);
     }
   }, []);
@@ -69,13 +93,15 @@ export function BagClient() {
     if (!token) return;
     getDeliveryDetails(token)
       .then((details) =>
-        setDelivery({
-          address: details.address || "",
-          city: details.city || "",
-          state: details.state || "",
-          country: details.country || "Zambia",
-          phoneNumber: details.phoneNumber || "",
-        }),
+        setDelivery((current) => ({
+          address: current.address || details.address || "",
+          city: current.city || details.city || "",
+          state: current.state || details.state || "",
+          country: current.country === "Zambia" ? details.country || current.country : current.country,
+          phoneNumber: current.phoneNumber || details.phoneNumber || "",
+          latitude: current.latitude ?? details.latitude,
+          longitude: current.longitude ?? details.longitude,
+        })),
       )
       .catch(() => undefined);
   }, [token]);
@@ -107,6 +133,8 @@ export function BagClient() {
         setDelivery((current) => ({
           ...current,
           address: current.address.trim() ? current.address : `GPS location: ${locationReference}`,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
         }));
         setLocationMessage(`Location found: ${locationReference}. Add a landmark if needed.`);
         setLocationLoading(false);
@@ -131,9 +159,44 @@ export function BagClient() {
     setActiveStep("delivery");
   }
 
-  function continueToPayment() {
+  function continueAfterAuthentication() {
+    saveCheckoutResume({
+      activeStep: activeStep === "bag" ? "delivery" : activeStep,
+      delivery,
+      prescription,
+      deliveryMethod,
+      branchId,
+    });
+    router.push("/auth/login?next=/bag");
+  }
+
+  async function continueToPayment() {
     if (!delivery.address.trim() || !delivery.city.trim() || !delivery.state.trim() || !delivery.country.trim() || !delivery.phoneNumber.trim()) {
       setError("Complete your delivery address, city, province, country, and mobile number before continuing.");
+      return;
+    }
+    if (!token) {
+      continueAfterAuthentication();
+      return;
+    }
+    if (deliveryMethod === "delivery" && (delivery.latitude === undefined || delivery.longitude === undefined)) {
+      setError("Use the location button to confirm your delivery location before continuing.");
+      return;
+    }
+    try {
+      const nextQuote = await requestDeliveryQuote(token, {
+        method: deliveryMethod,
+        branchId: deliveryMethod === "pickup" ? branchId : undefined,
+        address: delivery.address,
+        city: delivery.city,
+        latitude: delivery.latitude,
+        longitude: delivery.longitude,
+        merchandiseSubtotal: Math.round(total),
+        currency: "ZMW",
+      });
+      setQuote(nextQuote);
+    } catch (quoteError) {
+      setError(quoteError instanceof Error ? quoteError.message : "Could not calculate delivery charges.");
       return;
     }
     setError(null);
@@ -150,16 +213,22 @@ export function BagClient() {
         throw new Error("Your bag is empty. Add a product before continuing to checkout.");
       }
       if (!token) {
-        router.push("/auth/login?next=/bag");
+        continueAfterAuthentication();
         return;
       }
 
       await saveDeliveryDetails(token, delivery);
+      if (!quote) {
+        throw new Error("Confirm your delivery quote before creating an order.");
+      }
       const order = await createOrder(token, {
         items: cart.map((item) => ({ productId: item.id, quantity: item.quantity })),
         prescription,
+        prescriptionId: prescription || undefined,
+        deliveryQuoteId: quote.id,
       });
       clearCart();
+      clearCheckoutResume();
       setCart([]);
       setMessage(`Order ${order.orderNumber || order.id} created successfully.`);
       router.push(`/checkout/${order.id}`);
@@ -182,12 +251,13 @@ export function BagClient() {
             <h2 className="text-xl font-semibold text-ink-950 sm:text-2xl">Your bag</h2>
             <p className="mt-1 text-sm text-ink-900/60">{itemCount} {itemCount === 1 ? "item" : "items"} ready for checkout</p>
           </div>
-          <button type="button" onClick={() => sync([])} disabled={cart.length === 0} className="absolute right-4 top-4 inline-flex h-10 w-fit items-center justify-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 sm:right-6 sm:top-6">
+          <button type="button" onClick={() => { sync([]); clearCheckoutResume(); }} disabled={cart.length === 0} className="absolute right-4 top-4 inline-flex h-10 w-fit items-center justify-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 sm:right-6 sm:top-6">
             Clear all
           </button>
         </div>
 
         <div className="mt-5 space-y-4 sm:mt-6">
+          {prescription ? <div className="rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900"><ShieldCheck className="mr-2 inline h-4 w-4" />Prescription attached. A pharmacist must review it before payment.</div> : null}
           {cart.length > 0 ? (
             cart.map((item) => (
               <article key={item.id} className="flex gap-3 rounded-[1.5rem] border border-sand-200 bg-sand-50/60 p-3 sm:gap-4 sm:p-4">
@@ -239,6 +309,16 @@ export function BagClient() {
             <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Step 2 · Delivery</p><h2 className="mt-1 text-xl font-semibold text-ink-950 sm:text-2xl">Delivery details</h2><p className="mt-1 text-sm text-ink-900/60">We’ll save these for your next order.</p></div>
           </div>
           <div className="mt-5 grid gap-4">
+            <fieldset className="grid gap-2 text-sm font-medium text-ink-900">
+              <legend>Delivery method</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button type="button" onClick={() => { setDeliveryMethod("delivery"); setQuote(null); }} className={`rounded-2xl border px-4 py-3 text-left ${deliveryMethod === "delivery" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`}>Home delivery</button>
+                <button type="button" onClick={() => { setDeliveryMethod("pickup"); setQuote(null); }} className={`rounded-2xl border px-4 py-3 text-left ${deliveryMethod === "pickup" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`}>Branch collection - free</button>
+              </div>
+            </fieldset>
+            {deliveryMethod === "pickup" ? (
+              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Collection branch</span><select value={branchId} onChange={(event) => { setBranchId(event.target.value); setQuote(null); }} className="h-11 rounded-xl border border-sand-200 bg-white px-3"><option value="avondale">Avondale Branch</option><option value="chalala">Chalala Branch</option><option value="cairo">Provident House, Cairo Road</option></select></label>
+            ) : null}
             <div className="grid gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="delivery-address" className="text-sm font-medium text-ink-900">Delivery address</label>
@@ -260,7 +340,7 @@ export function BagClient() {
           {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <Button type="button" variant="secondary" onClick={() => { setError(null); setActiveStep("bag"); }} className="h-12 rounded-full">Back to bag</Button>
-            <Button type="button" onClick={continueToPayment} className="h-12 rounded-full">Continue to payment <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Button>
+            <Button type="button" onClick={() => { void continueToPayment(); }} className="h-12 rounded-full">Confirm delivery and continue <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Button>
           </div>
         </section>
       ) : null}
@@ -278,7 +358,9 @@ export function BagClient() {
 
           <div className="relative mt-6 rounded-[1.5rem] border border-white/90 bg-white/85 p-4 shadow-sm">
             <div className="flex items-center justify-between gap-4 text-sm text-ink-900/60"><span>Order summary</span><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span></div>
-            <div className="mt-2 flex items-end justify-between gap-4"><p className="text-2xl font-bold tracking-tight text-ink-950">ZMW {total.toFixed(2)}</p><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Delivery details ready</span></div>
+            <div className="mt-3 space-y-1 text-sm text-ink-900/65"><div className="flex justify-between"><span>Products</span><span>ZMW {total.toFixed(2)}</span></div><div className="flex justify-between"><span>Delivery</span><span>ZMW {Number(quote?.deliveryFee || 0).toFixed(2)}</span></div></div>
+            <div className="mt-2 flex items-end justify-between gap-4"><p className="text-2xl font-bold tracking-tight text-ink-950">ZMW {Number(quote?.totalAmount ?? total).toFixed(2)}</p><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Delivery confirmed</span></div>
+            {quote?.manualQuoteRequired ? <p className="mt-3 text-sm leading-6 text-amber-800">{quote.message}</p> : null}
           </div>
 
           {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
@@ -286,7 +368,7 @@ export function BagClient() {
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <Button type="button" variant="secondary" onClick={() => { setError(null); setActiveStep("delivery"); }} className="h-14 rounded-full">Back to delivery</Button>
             <Button className="h-14 rounded-full text-base shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200" type="button" onClick={handleCheckout} disabled={pending || cart.length === 0}>
-              {pending ? "Creating your order..." : token ? "Continue to payment" : "Sign in to continue"}
+              {pending ? "Creating your order..." : quote?.paymentEligible ? "Continue to payment" : "Submit order for review"}
               {!pending ? <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /> : null}
             </Button>
           </div>

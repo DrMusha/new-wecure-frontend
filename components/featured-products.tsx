@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 
 async function getFeaturedProducts() {
-  return listProducts({ status: "published", isFeatured: true, limit: 8 }).catch(() => []);
+  return listProducts({ status: "published", featured: true, limit: 8 }).catch(() => []);
 }
 
 export function FeaturedProducts() {

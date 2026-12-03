@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getOrder, type Order } from "@/lib/backend";
+import { createReview, getOrder, type Order } from "@/lib/backend";
 import { SectionMessage } from "@/components/section-message";
 import { AuthMessage } from "@/components/auth-message";
 import { getAuthToken } from "@/lib/session";
@@ -17,6 +17,9 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, { rating: number; comment: string }>>({});
+  const [reviewMessages, setReviewMessages] = useState<Record<string, string>>({});
+  const [submittingReview, setSubmittingReview] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(getAuthToken());
@@ -69,6 +72,25 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   const orderStatus = formatStatus(order.status);
   const paymentStatus = formatPaymentStatus(order.payment?.status);
 
+  async function submitReview(productId: string) {
+    if (!token || !order) return;
+    const draft = reviewDrafts[productId] || { rating: 5, comment: "" };
+    if (draft.comment.trim().length < 3 || draft.comment.length > 1000) {
+      setReviewMessages((current) => ({ ...current, [productId]: "Reviews must contain 3–1,000 characters." }));
+      return;
+    }
+    setSubmittingReview(productId);
+    setReviewMessages((current) => ({ ...current, [productId]: "" }));
+    try {
+      await createReview(token, { orderId: order.id, productId, rating: draft.rating, comment: draft.comment.trim() });
+      setReviewMessages((current) => ({ ...current, [productId]: "Thank you—your verified review has been published." }));
+    } catch (reviewError) {
+      setReviewMessages((current) => ({ ...current, [productId]: reviewError instanceof Error ? reviewError.message : "We could not submit your review." }));
+    } finally {
+      setSubmittingReview(null);
+    }
+  }
+
   return (
     <div className="space-y-5 sm:space-y-6">
       {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
@@ -104,12 +126,28 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
             </div>
             <div className="mt-5 space-y-3">
               {order.items?.map((item) => (
-                <article key={item.productId} className="flex items-center justify-between gap-4 rounded-[1.25rem] border border-sand-200 bg-sand-50/70 px-4 py-3.5">
+                <article key={item.productId} className="rounded-[1.25rem] border border-sand-200 bg-sand-50/70 px-4 py-3.5">
+                  <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink-950">{item.name}</p>
                     <p className="mt-1 text-sm text-ink-900/60">Quantity {item.quantity} · ZMW {Number(item.price).toFixed(2)} each</p>
                   </div>
                   <p className="shrink-0 text-sm font-semibold text-ink-950">ZMW {Number(item.price * item.quantity).toFixed(2)}</p>
+                  </div>
+                  {order.status === "delivered" ? (
+                    <div className="mt-4 border-t border-sand-200 pt-4">
+                      <p className="text-sm font-semibold text-ink-950">Leave a verified review</p>
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                        <select aria-label={`Rating for ${item.name}`} value={reviewDrafts[item.productId]?.rating ?? 5} onChange={(event) => setReviewDrafts((current) => ({ ...current, [item.productId]: { rating: Number(event.target.value), comment: current[item.productId]?.comment || "" } }))} className="h-10 rounded-lg border border-sand-200 bg-white px-3 text-sm">
+                          {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} star{rating === 1 ? "" : "s"}</option>)}
+                        </select>
+                        <textarea aria-label={`Review for ${item.name}`} value={reviewDrafts[item.productId]?.comment || ""} maxLength={1000} onChange={(event) => setReviewDrafts((current) => ({ ...current, [item.productId]: { rating: current[item.productId]?.rating ?? 5, comment: event.target.value } }))} placeholder="Tell other customers about this product" className="min-h-10 min-w-0 flex-1 rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm" />
+                        <button type="button" onClick={() => void submitReview(item.productId)} disabled={submittingReview === item.productId || reviewMessages[item.productId]?.includes("published")} className="h-10 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reviewMessages[item.productId]?.includes("published") ? "Review submitted" : submittingReview === item.productId ? "Submitting…" : "Submit review"}</button>
+                      </div>
+                      <p className="mt-2 text-xs text-ink-900/65">{(reviewDrafts[item.productId]?.comment || "").length}/1,000 characters</p>
+                      {reviewMessages[item.productId] ? <p className="mt-1 text-xs text-ink-900/65">{reviewMessages[item.productId]}</p> : null}
+                    </div>
+                  ) : null}
                 </article>
               ))}
             </div>

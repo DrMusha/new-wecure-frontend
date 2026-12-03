@@ -172,8 +172,11 @@ export type Payment = {
   customerZip?: string;
   providerTransactionId?: string;
   providerStatus?: string;
-  providerPayload?: string;
   failureMessage?: string;
+  nextAction?: {
+    type: "redirect" | string;
+    url: string;
+  };
   createdAt?: string;
   updatedAt?: string;
 };
@@ -184,12 +187,36 @@ export type Order = {
   userId?: string;
   status?: string;
   amount?: number;
+  merchandiseSubtotal?: number;
+  loyaltyDiscount?: number;
+  loyaltyDiscountRate?: number;
+  deliveryFee?: number;
+  deliveryQuoteId?: string;
+  deliveryMethod?: "delivery" | "pickup" | string;
+  deliveryClassification?: "lusaka" | "outside_lusaka" | "pickup" | string;
+  paymentEligible?: boolean;
+  requiresReview?: boolean;
   productIds?: string[];
   items?: OrderItem[];
   prescription?: string;
   payment?: PaymentSummary | null;
   createdAt?: string;
   updatedAt?: string;
+};
+
+export type DeliveryQuote = {
+  id: string;
+  method: "delivery" | "pickup";
+  branchId?: string;
+  classification: "lusaka" | "outside_lusaka" | "pickup";
+  merchandiseSubtotal: number;
+  deliveryFee: number;
+  totalAmount: number;
+  currency: string;
+  paymentEligible: boolean;
+  manualQuoteRequired: boolean;
+  message?: string;
+  expiresAt: string;
 };
 
 export type MedicalCard = {
@@ -241,7 +268,11 @@ export type MedicalCard = {
 export type Product = {
   id: string;
   name: string;
+  /** Live selling price. This remains the value sent to checkout. */
   price: number;
+  /** Optional pre-promotion price. It is only displayed when above price. */
+  originalPrice?: number;
+  promotionLabel?: string;
   images?: string[];
   description?: string;
   packSize?: string;
@@ -252,6 +283,10 @@ export type Product = {
   createdAt?: string;
   updatedAt?: string;
 };
+
+export type LoyaltyEntry = { id: string; orderNumber: string; orderTotal: number; rate: number; credit: number; createdAt: string };
+export type LoyaltySummary = { availableCredit: number; entries: LoyaltyEntry[] };
+export type Review = { id: string; orderId: string; productId: string; rating: number; comment: string; verifiedPurchase: boolean; createdAt: string };
 
 export type ProductSuggestion = {
   id: string;
@@ -324,10 +359,10 @@ export function login(email: string, password: string) {
 }
 
 export function register(payload: { name: string; email: string; password: string }) {
-  return request<RawRegisterResult>("/api/v1/auth/register", {
+  return request<RawAuthResult>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
-  }).then(normalizeRegisterResult);
+  }).then(normalizeAuthResult);
 }
 
 export function requestPasswordReset(email: string) {
@@ -378,6 +413,8 @@ export function createOrder(
   payload: {
     items: Array<{ productId: string; quantity: number }>;
     prescription?: string;
+    prescriptionId?: string;
+    deliveryQuoteId?: string;
   },
 ) {
   return request<Order>("/api/v1/orders", {
@@ -387,8 +424,45 @@ export function createOrder(
   });
 }
 
+export function requestDeliveryQuote(
+  token: string,
+  payload: {
+    method: "delivery" | "pickup";
+    branchId?: string;
+    address?: string;
+    city?: string;
+    latitude?: number;
+    longitude?: number;
+    merchandiseSubtotal: number;
+    currency?: string;
+  },
+) {
+  return request<DeliveryQuote>("/api/v1/delivery-quotes", {
+    method: "POST",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getOrders(token: string) {
   return request<Order[]>("/api/v1/orders", { token });
+}
+
+export function getLoyaltySummary(token: string) {
+  return request<LoyaltySummary>("/api/v1/loyalty", { token });
+}
+
+export function listReviews(productId?: string, limit = 6) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (productId) query.set("productId", productId);
+  return request<Review[]>(`/api/v1/reviews?${query}`).then((items) => arrayValue(items).map((item) => {
+    const record = rawRecord(item);
+    return { id: stringValue(readField(record, "id", "ID")), orderId: stringValue(readField(record, "orderId", "OrderID")), productId: stringValue(readField(record, "productId", "ProductID")), rating: numberValue(readField(record, "rating", "Rating")), comment: stringValue(readField(record, "comment", "Comment")), verifiedPurchase: booleanValue(readField(record, "verifiedPurchase", "Verified")), createdAt: stringValue(readField(record, "createdAt", "CreatedAt")) };
+  }));
+}
+
+export function createReview(token: string, payload: { orderId: string; productId: string; rating: number; comment: string }) {
+  return request<Review>("/api/v1/reviews", { method: "POST", token, body: JSON.stringify(payload) });
 }
 
 export function getOrder(token: string, orderId: string) {
@@ -401,9 +475,7 @@ export function createPayment(
     orderId: string;
     channel: "card" | "mobile_money" | string;
     currency?: string;
-    accountNumber?: string;
     email?: string;
-    backUrl?: string;
     narration?: string;
     referenceData?: string;
     customer: {
@@ -497,25 +569,6 @@ function normalizeAuthResult(payload: RawAuthResult): AuthResult {
   };
 }
 
-type RawRegisterResult = Partial<Record<string, unknown>> & {
-  user?: RawAuthUser;
-  User?: RawAuthUser;
-  data?: RawAuthUser;
-  Data?: RawAuthUser;
-};
-
-function normalizeRegisterResult(payload: RawRegisterResult) {
-  const rawUser = (payload.user || payload.User || payload.data || payload.Data || {}) as RawAuthUser;
-  return {
-    user: {
-      id: stringValue(rawUser.id ?? rawUser.ID ?? rawUser.userID ?? rawUser.UserID),
-      name: stringValue(rawUser.name ?? rawUser.Name) || undefined,
-      email: stringValue(rawUser.email ?? rawUser.Email) || undefined,
-      role: stringValue(rawUser.role ?? rawUser.Role) || undefined,
-    },
-  };
-}
-
 function stringValue(value: unknown) {
   return typeof value === "string" ? value : "";
 }
@@ -590,6 +643,8 @@ function normalizeProduct(payload: unknown): Product {
     id: stringValue(readField(record, "id", "ID", "productId", "ProductID")),
     name: stringValue(readField(record, "name", "Name")) || "Untitled product",
     price: numberValue(readField(record, "price", "Price")),
+    originalPrice: numberValue(readField(record, "originalPrice", "OriginalPrice")) || undefined,
+    promotionLabel: stringValue(readField(record, "promotionLabel", "PromotionLabel")) || undefined,
     images: arrayValue(readField(record, "images", "Images")).map((image) => stringValue(image)).filter(Boolean),
     description: stringValue(readField(record, "description", "Description")) || undefined,
     packSize: stringValue(readField(record, "packSize", "PackSize")) || undefined,

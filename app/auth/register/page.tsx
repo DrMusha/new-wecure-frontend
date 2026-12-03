@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
 import { register } from "@/lib/backend";
+import { saveAuthSession } from "@/lib/session";
+import { safeInternalPath } from "@/lib/checkout-resume";
 import { SiteHeader } from "@/components/site-header";
 
 export default function RegisterPage() {
@@ -24,9 +26,15 @@ export default function RegisterPage() {
     setError(null);
     setMessage(null);
     try {
-      await register({ name, email, password });
-      setMessage("Account created. You can now sign in.");
-      router.push("/auth/login");
+      const result = await register({ name, email, password });
+      if (!result.accessToken) {
+        throw new Error("Your account was created, but we could not start your session. Please sign in.");
+      }
+      saveAuthSession(result);
+      setMessage("Account created. Continuing to checkout.");
+      const nextPath = safeInternalPath(new URLSearchParams(window.location.search).get("next"), "/account");
+      router.push(nextPath);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
-const backendBaseUrl = process.env.BACKEND_PROXY_TARGET || "http://16.171.43.249";
+// Vercel should set BACKEND_PROXY_TARGET explicitly. This fallback matches the
+// current WeCure backend server so local and preview builds do not use the old host.
+const backendBaseUrl = process.env.BACKEND_PROXY_TARGET || "http://144.91.114.173";
 
 const nextConfig: NextConfig = {
   async rewrites() {
