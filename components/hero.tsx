@@ -44,6 +44,19 @@ export function Hero() {
             ))}
           </div>
 
+          {/* Photo for phones and tablets; the large layout shows it beside the text. */}
+          <div className="relative mt-6 aspect-[16/10] overflow-hidden rounded-3xl bg-brand-100 sm:aspect-[2/1] lg:hidden">
+            <Image src="/assets/hero-pharmacist.jpg" alt="A WeCure pharmacist in the dispensary" fill priority sizes="(min-width: 1024px) 0px, 100vw" className="object-cover object-[60%_22%]" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink-950/60 via-transparent to-transparent" aria-hidden="true" />
+            <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 left-3 right-3 flex items-center gap-3 rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur sm:right-auto sm:max-w-xs">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink-950">Not sure what you need?</span>
+                <span className="block text-xs text-emerald-700">Chat with a pharmacist on WhatsApp</span>
+              </span>
+            </a>
+          </div>
+
           <ul className="mt-8 grid gap-3 text-sm text-ink-800 sm:grid-cols-3 sm:gap-4">
             {assurances.map(({ icon: Icon, label }) => (
               <li key={label} className="flex items-start gap-2.5">
@@ -56,7 +69,7 @@ export function Hero() {
 
         <div className="relative mx-auto hidden w-full max-w-md lg:block">
           <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-brand-100 shadow-[0_40px_80px_-40px_rgba(15,23,42,0.45)]">
-            <Image src="/assets/hero-pharmacist.jpg" alt="A WeCure pharmacist in the dispensary" fill priority sizes="(min-width: 1024px) 28rem, 0px" className="object-cover object-[60%_20%]" />
+            <Image src="/assets/hero-pharmacist.jpg" alt="A WeCure pharmacist in the dispensary" fill priority sizes="(min-width: 1024px) 28rem, 1px" className="object-cover object-[60%_20%]" />
           </div>
           <div className="absolute -left-10 bottom-10 w-64 rounded-2xl border border-sand-200 bg-white p-4 shadow-xl">
             <div className="flex items-center gap-3">
