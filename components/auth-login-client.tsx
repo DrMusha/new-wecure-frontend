@@ -8,83 +8,77 @@ import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
-import { SiteHeader } from "@/components/site-header";
 import { login } from "@/lib/backend";
 import { saveAuthSession } from "@/lib/session";
 import { safeInternalPath } from "@/lib/checkout-resume";
+import { authErrorKind, authHref, friendlyAuthError } from "@/lib/auth-errors";
+
+export { friendlyAuthError };
 
 export function AuthLoginClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
+  const nextPath = safeInternalPath(searchParams?.get("next"), "") || undefined;
+  const [email, setEmail] = useState(searchParams?.get("email") || "");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<React.ReactNode>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const [pending, setPending] = useState(false);
+  const fromCheckout = Boolean(nextPath && (nextPath.startsWith("/bag") || nextPath.startsWith("/checkout")));
+  const notice = searchParams?.get("reset") ? "Password updated. Sign in with your new password." : searchParams?.get("verified") ? "Email verified. You can sign in now." : null;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
     setError(null);
-    setMessage(null);
     try {
-      const result = await login(email, password);
-      saveAuthSession({
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-        user: result.user,
-      });
-      setMessage("Signed in successfully.");
-      const nextPath = searchParams?.get("next");
-      router.push(safeInternalPath(nextPath, "/account"));
+      const result = await login(email.trim(), password);
+      saveAuthSession({ accessToken: result.accessToken, refreshToken: result.refreshToken, user: result.user });
+      setSignedIn(true);
+      // Replace so the phone's Back button doesn't return to the sign-in form.
+      router.replace(safeInternalPath(nextPath, "/account"));
       router.refresh();
     } catch (err) {
-      setError(friendlyAuthError(err, "We couldn't sign you in. Check your email and password and try again."));
-    } finally {
+      const kind = authErrorKind(err);
+      const typed = email.trim();
+      if (kind === "not_found") {
+        setError(<>We couldn&apos;t find an account for <strong>{typed}</strong>. Check the spelling or <Link href={authHref("/auth/register", { next: nextPath, email: typed })}>create an account</Link>.</>);
+      } else if (kind === "unauthorized") {
+        setError(<>That password doesn&apos;t match this account. Try again or <Link href={authHref("/auth/reset", { next: nextPath, email: typed })}>reset your password</Link>.</>);
+      } else {
+        setError(friendlyAuthError(err, "We couldn't sign you in. Check your email and password and try again."));
+      }
       setPending(false);
     }
   }
 
-  const nextPath = safeInternalPath(searchParams?.get("next"), "") || undefined;
-  const fromCheckout = Boolean(nextPath && (nextPath.startsWith("/bag") || nextPath.startsWith("/checkout")));
-
   return (
-    <div className="min-h-screen bg-white">
-      <SiteHeader />
-      <AuthFormShell
-        title="Sign in to WeCure"
-        description={fromCheckout ? "Sign in to finish your order. Your bag is saved." : "Track orders, reorder quickly and keep your health card up to date."}
-        mode="login"
-        nextPath={nextPath}
-      >
-        <form className="space-y-5" onSubmit={handleSubmit} noValidate={false}>
-          <div>
-            <label htmlFor="login-email" className="field-label">Email address</label>
-            <Input id="login-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required />
+    <AuthFormShell
+      title={fromCheckout ? "Sign in to finish your order" : "Welcome back"}
+      description={fromCheckout ? "Your bag is saved. Sign in and we'll take you straight back to it." : "Sign in to track orders, reorder quickly and keep your health card up to date."}
+      mode="login"
+      nextPath={nextPath}
+      email={email.trim() || undefined}
+    >
+      <form className="space-y-5" onSubmit={handleSubmit}>
+        {notice ? <AuthMessage tone="success">{notice}</AuthMessage> : null}
+        <div>
+          <label htmlFor="login-email" className="field-label">Email address</label>
+          <Input id="login-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" autoFocus={!email} required />
+        </div>
+        <div>
+          <div className="flex items-center justify-between">
+            <label htmlFor="login-password" className="field-label">Password</label>
+            <Link href={authHref("/auth/reset", { next: nextPath, email: email.trim() })} className="mb-1.5 text-sm font-medium text-brand-700 hover:underline">Forgot password?</Link>
           </div>
-          <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="login-password" className="field-label">Password</label>
-              <Link href="/auth/reset" className="mb-1.5 text-sm font-medium text-brand-700 hover:underline">Forgot password?</Link>
-            </div>
-            <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </div>
-          {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
-          {message ? <AuthMessage tone="success">{message}</AuthMessage> : null}
-          <Button type="submit" disabled={pending}>
-            {pending ? "Signing in…" : "Sign in"}
-          </Button>
-          <p className="flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure, encrypted sign-in</p>
-        </form>
-      </AuthFormShell>
-    </div>
+          <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus={Boolean(email)} required />
+        </div>
+        {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
+        <Button type="submit" disabled={pending || signedIn}>
+          {signedIn ? "Signed in. Taking you back…" : pending ? "Signing in…" : "Sign in"}
+        </Button>
+        <p className="flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure, encrypted sign-in</p>
+      </form>
+    </AuthFormShell>
   );
-}
-
-export function friendlyAuthError(err: unknown, fallback: string) {
-  const message = err instanceof Error ? err.message : "";
-  if (!message || /^Request failed with/i.test(message) || /failed to fetch|network/i.test(message)) {
-    return /failed to fetch|network/i.test(message) ? "We couldn't reach WeCure. Check your internet connection and try again." : fallback;
-  }
-  return message;
 }

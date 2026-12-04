@@ -233,7 +233,7 @@ function ItemsCard({ order, token, canReview }: { order: Order; token: string | 
                         rows={3}
                         onChange={(event) => setDrafts((current) => ({ ...current, [item.productId]: { ...draft, comment: event.target.value } }))}
                         placeholder="How did this product work for you?"
-                        className="mt-2 w-full rounded-xl border border-sand-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm"
+                        className="mt-2 w-full rounded-xl border border-sand-300 bg-white px-3 py-2 text-base outline-none focus-visible:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm"
                       />
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <span className="text-xs text-ink-700">{draft.comment.length}/1,000</span>

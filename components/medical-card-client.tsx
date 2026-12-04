@@ -234,7 +234,7 @@ function Readings({ card, onLogged }: { card: MedicalCard; onLogged: () => void 
               </div>
               <div>
                 <label htmlFor="time-of-day" className="field-label">When</label>
-                <select id="time-of-day" value={sugar.timeOfDay} onChange={(e) => setSugar({ ...sugar, timeOfDay: e.target.value })} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
+                <select id="time-of-day" value={sugar.timeOfDay} onChange={(e) => setSugar({ ...sugar, timeOfDay: e.target.value })} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus-visible:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
                   {["Before breakfast", "After breakfast", "Before lunch", "After lunch", "Before dinner", "After dinner", "Bedtime", "Other"].map((option) => <option key={option}>{option}</option>)}
                 </select>
               </div>
@@ -388,7 +388,7 @@ function HealthCardSetup({ onCreated }: { onCreated: (card: MedicalCard) => void
                 <Field id="hc-phone" label="Mobile number"><Input id="hc-phone" value={form.phoneNumber} onChange={(e) => update("phoneNumber", e.target.value)} placeholder="0977 000 000" inputMode="tel" autoComplete="tel" required /></Field>
                 <Field id="hc-dob" label="Date of birth"><Input id="hc-dob" type="date" value={form.birthDate} onChange={(e) => update("birthDate", e.target.value)} max={todayParts().date} required /></Field>
                 <Field id="hc-gender" label="Sex" optional>
-                  <select id="hc-gender" value={form.gender} onChange={(e) => update("gender", e.target.value)} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
+                  <select id="hc-gender" value={form.gender} onChange={(e) => update("gender", e.target.value)} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus-visible:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
                     <option value="">Prefer not to say</option>
                     <option>Female</option>
                     <option>Male</option>

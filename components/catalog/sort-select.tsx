@@ -29,7 +29,7 @@ export function SortSelect() {
       <select
         value={current}
         onChange={(event) => change(event.target.value)}
-        className="h-10 rounded-full border border-sand-300 bg-white pl-3 pr-8 text-sm font-medium text-ink-950 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+        className="h-10 rounded-full border border-sand-300 bg-white pl-3 pr-8 text-sm font-medium text-ink-950 outline-none focus-visible:outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
         aria-label="Sort products"
       >
         {options.map((option) => (

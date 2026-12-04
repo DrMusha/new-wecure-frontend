@@ -433,7 +433,7 @@ export function BagClient() {
               {deliveryMethod === "pickup" ? (
                 <div>
                   <label htmlFor="pickup-branch" className="field-label">Collection branch</label>
-                  <select id="pickup-branch" value={branchId} onChange={(event) => { setBranchId(event.target.value); setQuote(null); }} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
+                  <select id="pickup-branch" value={branchId} onChange={(event) => { setBranchId(event.target.value); setQuote(null); }} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus-visible:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
                     <option value="avondale">Avondale · Great East &amp; Acacia Roads</option>
                     <option value="chalala">Chalala · Joe Chibangu Road</option>
                     <option value="cairo">Cairo Road · Provident House</option>

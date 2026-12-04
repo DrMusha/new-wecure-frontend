@@ -5,7 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { type InputHTMLAttributes, useState } from "react";
 
 const base =
-  "h-12 w-full rounded-xl border border-sand-300 bg-white px-4 text-base text-ink-950 outline-none transition placeholder:text-ink-700/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-sand-50 sm:text-sm";
+  "h-12 w-full rounded-xl border border-sand-300 bg-white px-4 text-base text-ink-950 outline-none focus-visible:outline-none transition placeholder:text-ink-700/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-sand-50 sm:text-sm";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(base, className)} {...props} />;

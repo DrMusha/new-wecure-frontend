@@ -1,8 +1,9 @@
+import { type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 
 type AuthMessageProps = {
   tone?: "success" | "error" | "neutral";
-  children: string;
+  children: ReactNode;
 };
 
 export function AuthMessage({ tone = "neutral", children }: AuthMessageProps) {
@@ -16,7 +17,7 @@ export function AuthMessage({ tone = "neutral", children }: AuthMessageProps) {
   return (
     <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${classes}`}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{children}</span>
+      <div className="min-w-0 leading-6 [&_a]:font-semibold [&_a]:underline">{children}</div>
     </div>
   );
 }
