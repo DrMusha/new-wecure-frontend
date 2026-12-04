@@ -108,7 +108,7 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
           aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
           placeholder={compact ? "Search medicines, brands, health needs" : "Search for medicines, vitamins, baby care…"}
           autoComplete="off"
-          className={compact ? "min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden" : prominent ? "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/45 sm:px-4 sm:text-lg [&::-webkit-search-cancel-button]:hidden" : "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden"}
+          className={compact ? "min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[15px] outline-none focus-visible:outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden" : prominent ? "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none focus-visible:outline-none placeholder:text-ink-900/45 sm:px-4 sm:text-lg [&::-webkit-search-cancel-button]:hidden" : "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none focus-visible:outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden"}
         />
         {query ? (
           <button type="button" onClick={() => { setQuery(""); setIsOpen(false); }} className="rounded-full p-1 text-ink-900/45 hover:bg-sand-100" aria-label="Clear search">

@@ -20,7 +20,7 @@ const assurances = [
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-brand-50 via-white to-white">
+    <section className="relative z-10 overflow-x-clip bg-gradient-to-b from-brand-50 via-white to-white">
       <div className="container-page grid items-center gap-10 py-8 sm:py-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-16">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">

@@ -151,7 +151,7 @@ export async function ProductCatalog({ params, basePath, lockedCategory, title, 
                 type="search"
                 defaultValue={params.search}
                 placeholder={lockedCategory ? `Search in ${lockedCategory.name}` : "Search medicines, brands, symptoms"}
-                className="h-12 w-full rounded-full border border-sand-300 bg-white pl-11 pr-24 text-base text-ink-950 shadow-sm outline-none transition placeholder:text-ink-700/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm"
+                className="h-12 w-full rounded-full border border-sand-300 bg-white pl-11 pr-24 text-base text-ink-950 shadow-sm outline-none focus-visible:outline-none transition placeholder:text-ink-700/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm"
               />
               {!lockedCategory && params.categoryId ? <input type="hidden" name="categoryId" value={params.categoryId} /> : null}
               {params.prescription ? <input type="hidden" name="prescription" value={params.prescription} /> : null}
