@@ -15,7 +15,7 @@ export function ProductGallery({ images, name }: ProductGalleryProps) {
 
   return (
     <div>
-      <div className="relative aspect-square overflow-hidden rounded-2xl border border-sand-200 bg-sand-50">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-sand-200 bg-sand-50 sm:aspect-square lg:aspect-[5/4]">
         <ProductImage src={safeImages[activeIndex]} alt={name} fill priority sizes="(min-width: 1024px) 36rem, 100vw" className="object-contain p-4" />
       </div>
       {safeImages.length > 1 ? (
