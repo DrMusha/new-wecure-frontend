@@ -7,15 +7,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function OrderDetailPage({
-  params,
-}: {
-  params: Promise<{ orderId: string }>;
-}) {
+export default async function OrderDetailPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
 
   return (
-    <AccountShell title="Order details" breadcrumbs={[{ label: "My account", href: "/account" }, { label: "Orders", href: "/orders" }, { label: "Order details" }]} showNav={false}>
+    <AccountShell title="Order details" breadcrumbs={[{ label: "My account", href: "/account" }, { label: "Orders", href: "/orders" }, { label: "Order details" }]}>
       <OrderDetailClient orderId={orderId} />
     </AccountShell>
   );

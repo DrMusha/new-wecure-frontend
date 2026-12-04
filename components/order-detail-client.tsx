@@ -1,226 +1,255 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createReview, getOrder, type Order } from "@/lib/backend";
-import { SectionMessage } from "@/components/section-message";
-import { AuthMessage } from "@/components/auth-message";
-import { getAuthToken } from "@/lib/session";
 import Link from "next/link";
-import { ArrowRight, Check, CircleDollarSign, ClipboardList, PackageCheck, ShoppingBag } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, CheckCircle2, CircleDollarSign, FileText, MessageCircle, Phone, Star, Store, Truck } from "lucide-react";
+import { AuthMessage } from "@/components/auth-message";
+import { BuyAgainButton } from "@/components/account/buy-again-button";
+import { OrderProgress } from "@/components/account/order-progress";
+import { OrderStatusPill } from "@/components/account/order-status-pill";
+import { createReview, getOrder, type Order } from "@/lib/backend";
+import { canPay, formatOrderDate, getOrderStage, isPaid, isPickup, itemCount, orderLabel, stageHeadline } from "@/lib/order-status";
+import { formatPrice, site } from "@/lib/site";
+import { getAuthToken } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
-type OrderDetailClientProps = {
-  orderId: string;
-};
+type OrderDetailClientProps = { orderId: string };
+type ReviewDraft = { rating: number; comment: string };
 
 export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   const [token, setToken] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [reviewDrafts, setReviewDrafts] = useState<Record<string, { rating: number; comment: string }>>({});
-  const [reviewMessages, setReviewMessages] = useState<Record<string, string>>({});
-  const [submittingReview, setSubmittingReview] = useState<string | null>(null);
 
   useEffect(() => {
-    setToken(getAuthToken());
-  }, []);
-
-  useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    getOrder(token, orderId)
+    const value = getAuthToken();
+    setToken(value);
+    if (!value) return;
+    getOrder(value, orderId)
       .then(setOrder)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load order."))
+      .catch(() => setError("We couldn't load this order. It may belong to another account, or the connection dropped."))
       .finally(() => setLoading(false));
-  }, [token, orderId]);
+  }, [orderId]);
 
   useEffect(() => {
     if (!token) return;
-
-    const refreshOrderAfterPayment = (event: Event) => {
+    const refresh = (event: Event) => {
       const detail = (event as CustomEvent<{ orderId?: string }>).detail;
       if (detail?.orderId !== orderId) return;
       getOrder(token, orderId).then(setOrder).catch(() => undefined);
     };
-
-    window.addEventListener("wecure:payment-status", refreshOrderAfterPayment);
-    return () => window.removeEventListener("wecure:payment-status", refreshOrderAfterPayment);
+    window.addEventListener("wecure:payment-status", refresh);
+    return () => window.removeEventListener("wecure:payment-status", refresh);
   }, [orderId, token]);
 
-  if (!token) {
+  if (loading) {
     return (
-      <SectionMessage
-        title="Sign in to view order details"
-        description="Please sign in to view this order."
-        action={{ href: `/auth/login?next=/orders/${orderId}`, label: "Sign in" }}
-      />
+      <div className="space-y-4" aria-busy="true" aria-label="Loading order">
+        <div className="h-56 animate-pulse rounded-2xl bg-white" />
+        <div className="h-64 animate-pulse rounded-2xl bg-white" />
+      </div>
     );
   }
 
-  if (loading) {
-    return <SectionMessage title="Loading order" description="Fetching the order details now." />;
-  }
-
   if (!order) {
-    return <SectionMessage title="Order not found" description="We could not find this order." />;
+    return (
+      <div className="space-y-4">
+        <AuthMessage tone="error">{error || "We couldn't find this order."}</AuthMessage>
+        <Link href="/orders" className="btn-secondary"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to my orders</Link>
+      </div>
+    );
   }
 
-  const itemCount = order.items?.reduce((total, item) => total + item.quantity, 0) || 0;
-  const isPaid = order.payment?.status === "successful";
-  const orderStatus = formatStatus(order.status);
-  const paymentStatus = formatPaymentStatus(order.payment?.status);
-
-  async function submitReview(productId: string) {
-    if (!token || !order) return;
-    const draft = reviewDrafts[productId] || { rating: 5, comment: "" };
-    if (draft.comment.trim().length < 3 || draft.comment.length > 1000) {
-      setReviewMessages((current) => ({ ...current, [productId]: "Reviews must contain 3–1,000 characters." }));
-      return;
-    }
-    setSubmittingReview(productId);
-    setReviewMessages((current) => ({ ...current, [productId]: "" }));
-    try {
-      await createReview(token, { orderId: order.id, productId, rating: draft.rating, comment: draft.comment.trim() });
-      setReviewMessages((current) => ({ ...current, [productId]: "Thank you—your verified review has been published." }));
-    } catch (reviewError) {
-      setReviewMessages((current) => ({ ...current, [productId]: reviewError instanceof Error ? reviewError.message : "We could not submit your review." }));
-    } finally {
-      setSubmittingReview(null);
-    }
-  }
+  const stage = getOrderStage(order);
+  const headline = stageHeadline(order);
+  const pickup = isPickup(order);
+  const paid = isPaid(order);
+  const count = itemCount(order);
+  const subtotal = order.merchandiseSubtotal ?? order.items?.reduce((sum, item) => sum + item.price * item.quantity, 0) ?? 0;
+  const helpLink = `${site.whatsapp}?text=${encodeURIComponent(`Hi WeCure, I need help with order ${orderLabel(order)}.`)}`;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
-      <section className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-3xl">
-        <div className="bg-ink-950 px-5 py-6 text-white sm:px-8 sm:py-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-200">Order {order.orderNumber || order.id}</p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{statusDescription(order.status, isPaid)}</h2>
-              <p className="mt-2 text-sm leading-6 text-white/65">Placed {formatOrderDate(order.createdAt)} · {itemCount} {itemCount === 1 ? "item" : "items"}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 sm:text-right">
-              <p className="text-xs font-medium text-white/60">Order total</p>
-              <p className="mt-1 text-2xl font-semibold">ZMW {Number(order.amount || 0).toFixed(2)}</p>
-            </div>
+    <div className="space-y-5">
+      <section className="card overflow-hidden" aria-labelledby="order-status">
+        <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+          <div className="min-w-0">
+            <p className="text-sm text-ink-700">
+              Order <span className="font-semibold text-ink-950">{orderLabel(order)}</span> · Placed {formatOrderDate(order.createdAt, true)}
+            </p>
+            <h2 id="order-status" className="mt-1 text-xl font-semibold tracking-tight text-ink-950 sm:text-2xl">{headline.title}</h2>
+            <p className="mt-1 max-w-xl text-sm text-ink-700">{headline.text}</p>
           </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <StatusStep icon={ClipboardList} label="Order received" complete />
-            <StatusStep icon={CircleDollarSign} label="Payment" complete={isPaid} active={!isPaid} />
-            <StatusStep icon={PackageCheck} label="Preparing delivery" complete={isDeliveredOrShipped(order.status)} active={isPaid && !isDeliveredOrShipped(order.status)} />
-          </div>
+          <OrderStatusPill order={order} className="self-start" />
         </div>
 
-        <div className="grid divide-y divide-sand-200 lg:grid-cols-[1.25fr_0.75fr] lg:divide-x lg:divide-y-0">
-          <section className="p-5 sm:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Your items</p>
-                <h3 className="mt-2 text-xl font-semibold tracking-tight text-ink-950">Order receipt</h3>
-              </div>
-              <ShoppingBag className="h-5 w-5 text-brand-600" aria-hidden="true" />
-            </div>
-            <div className="mt-5 space-y-3">
-              {order.items?.map((item) => (
-                <article key={item.productId} className="rounded-xl border border-sand-200 bg-sand-50/70 px-4 py-3.5">
-                  <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink-950">{item.name}</p>
-                    <p className="mt-1 text-sm text-ink-900/60">Quantity {item.quantity} · ZMW {Number(item.price).toFixed(2)} each</p>
-                  </div>
-                  <p className="shrink-0 text-sm font-semibold text-ink-950">ZMW {Number(item.price * item.quantity).toFixed(2)}</p>
-                  </div>
-                  {order.status === "delivered" ? (
-                    <div className="mt-4 border-t border-sand-200 pt-4">
-                      <p className="text-sm font-semibold text-ink-950">Leave a verified review</p>
-                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                        <select aria-label={`Rating for ${item.name}`} value={reviewDrafts[item.productId]?.rating ?? 5} onChange={(event) => setReviewDrafts((current) => ({ ...current, [item.productId]: { rating: Number(event.target.value), comment: current[item.productId]?.comment || "" } }))} className="h-10 rounded-lg border border-sand-200 bg-white px-3 text-sm">
-                          {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} star{rating === 1 ? "" : "s"}</option>)}
-                        </select>
-                        <textarea aria-label={`Review for ${item.name}`} value={reviewDrafts[item.productId]?.comment || ""} maxLength={1000} onChange={(event) => setReviewDrafts((current) => ({ ...current, [item.productId]: { rating: current[item.productId]?.rating ?? 5, comment: event.target.value } }))} placeholder="Tell other customers about this product" className="min-h-10 min-w-0 flex-1 rounded-lg border border-sand-200 bg-white px-3 py-2 text-sm" />
-                        <button type="button" onClick={() => void submitReview(item.productId)} disabled={submittingReview === item.productId || reviewMessages[item.productId]?.includes("published")} className="h-10 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reviewMessages[item.productId]?.includes("published") ? "Review submitted" : submittingReview === item.productId ? "Submitting…" : "Submit review"}</button>
-                      </div>
-                      <p className="mt-2 text-xs text-ink-900/65">{(reviewDrafts[item.productId]?.comment || "").length}/1,000 characters</p>
-                      {reviewMessages[item.productId] ? <p className="mt-1 text-xs text-ink-900/65">{reviewMessages[item.productId]}</p> : null}
-                    </div>
-                  ) : null}
-                </article>
-              ))}
-            </div>
-            <div className="mt-5 flex items-center justify-between border-t border-sand-200 pt-5 text-sm">
-              <span className="font-medium text-ink-900/65">Total paid or due</span>
-              <span className="text-lg font-semibold text-ink-950">ZMW {Number(order.amount || 0).toFixed(2)}</span>
+        {stage !== "cancelled" ? (
+          <div className="px-2 pb-6 sm:px-6">
+            <OrderProgress order={order} />
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-3 border-t border-sand-200 bg-sand-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="text-sm text-ink-700">
+            {count} {count === 1 ? "item" : "items"} · Total <span className="font-semibold text-ink-950">{formatPrice(order.amount)}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {canPay(order) ? <Link href={`/checkout/${order.id}`} className="btn-primary">{order.payment ? "Continue payment" : `Pay ${formatPrice(order.amount)}`}</Link> : null}
+            {stage === "delivered" || stage === "cancelled" ? <BuyAgainButton order={order} variant={stage === "delivered" ? "primary" : "secondary"} /> : null}
+            <a href={helpLink} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Get help</a>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <ItemsCard order={order} token={token} canReview={stage === "delivered"} />
+
+        <div className="space-y-4">
+          <section className="card p-5" aria-labelledby="order-summary">
+            <h2 id="order-summary" className="font-semibold text-ink-950">Payment summary</h2>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between gap-3"><dt className="text-ink-700">Items</dt><dd className="text-ink-950">{formatPrice(subtotal)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-700">{pickup ? "Pickup" : "Delivery"}</dt><dd className="text-ink-950">{order.deliveryFee ? formatPrice(order.deliveryFee) : pickup ? "Free" : "Confirmed by our team"}</dd></div>
+              {order.loyaltyDiscount ? <div className="flex justify-between gap-3 text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+              <div className="flex justify-between gap-3 border-t border-sand-200 pt-2 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
+            </dl>
+            <div className={cn("mt-4 flex items-start gap-2.5 rounded-xl p-3 text-sm", paid ? "bg-emerald-50 text-emerald-800" : stage === "cancelled" ? "bg-sand-100 text-ink-800" : "bg-amber-50 text-amber-900")}>
+              {paid ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <CircleDollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span>
+                <span className="block font-semibold">{paid ? "Paid" : stage === "cancelled" ? "Not charged" : stage === "review" ? "Payment opens after review" : stage === "confirming" ? "Payment processing" : "Not paid yet"}</span>
+                {order.payment?.provider ? <span className="block text-xs opacity-80">Via {order.payment.provider.replace(/[_-]/g, " ")}</span> : null}
+                {order.payment?.referenceId ? <span className="block break-all text-xs opacity-80">Ref {order.payment.referenceId}</span> : null}
+              </span>
             </div>
           </section>
 
-          <aside className="bg-sand-50/60 p-5 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Payment</p>
-            <h3 className="mt-2 text-xl font-semibold tracking-tight text-ink-950">{isPaid ? "Payment confirmed" : "Payment needed"}</h3>
-            <div className={`mt-5 rounded-xl border p-4 ${paymentStatusClass(order.payment?.status)}`}>
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/75"><Check className="h-4 w-4" aria-hidden="true" /></span>
-                <div><p className="text-sm font-semibold">{paymentStatus}</p><p className="mt-0.5 text-xs opacity-75">{isPaid ? "Your order is ready to be prepared." : "Complete this step to confirm your order."}</p></div>
-              </div>
-            </div>
-            {order.payment?.referenceId ? <p className="mt-4 text-xs leading-5 text-ink-900/60">Payment reference: <span className="font-semibold text-ink-900">{order.payment.referenceId}</span></p> : null}
-            {order.payment?.provider ? <p className="mt-1 text-xs leading-5 text-ink-900/60">Payment method: <span className="font-semibold text-ink-900">{formatStatus(order.payment.provider)}</span></p> : null}
-            {!isPaid ? (
-              <Link href={`/checkout/${order.id}`} className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100">
-                {order.payment ? "Continue payment" : "Pay for this order"}<ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+          <section className="card p-5" aria-labelledby="order-delivery">
+            <h2 id="order-delivery" className="flex items-center gap-2 font-semibold text-ink-950">
+              {pickup ? <Store className="h-4 w-4 text-brand-600" aria-hidden="true" /> : <Truck className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+              {pickup ? "Branch pickup" : "Delivery"}
+            </h2>
+            <p className="mt-2 text-sm text-ink-700">
+              {pickup
+                ? "Collect from your chosen WeCure branch. Bring your order number."
+                : order.deliveryClassification === "outside_lusaka"
+                  ? "Delivery outside Lusaka. Our team will call to confirm timing."
+                  : "Our rider will call the number on your order before arriving."}
+            </p>
+            {order.prescription || order.requiresReview ? (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-plum-50 p-3 text-sm text-plum-700">
+                <FileText className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                This order includes a prescription. A pharmacist checks it before we dispatch.
+              </p>
             ) : null}
-            <Link href="/orders" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:text-brand-800">Back to all orders <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-          </aside>
+            <a href={`tel:${site.phone}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+              <Phone className="h-4 w-4" aria-hidden="true" /> {site.phoneDisplay}
+            </a>
+          </section>
+
+          <Link href="/orders" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All orders
+          </Link>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
 
-function StatusStep({ icon: Icon, label, complete, active }: { icon: typeof Check; label: string; complete?: boolean; active?: boolean }) {
-  return <div className={`flex items-center gap-3 rounded-2xl border px-3 py-3 text-sm ${complete ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : active ? "border-brand-300/40 bg-brand-400/15 text-white" : "border-white/10 bg-white/5 text-white/45"}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${complete ? "bg-emerald-400 text-emerald-950" : active ? "bg-brand-300 text-ink-950" : "bg-white/10"}`}><Icon className="h-4 w-4" aria-hidden="true" /></span><span className="font-semibold">{label}</span></div>;
-}
+function ItemsCard({ order, token, canReview }: { order: Order; token: string | null; canReview: boolean }) {
+  const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({});
+  const [messages, setMessages] = useState<Record<string, { tone: "success" | "error"; text: string }>>({});
+  const [submitting, setSubmitting] = useState<string | null>(null);
+  const [openReview, setOpenReview] = useState<string | null>(null);
 
-function formatOrderDate(date?: string) {
-  if (!date) return "recently";
-  return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-}
-
-function statusDescription(status?: string, isPaid = false) {
-  if (status === "delivered" || status === "completed") return "Delivered and complete";
-  if (status === "shipped" || status === "out-for-delivery" || status === "out_for_delivery") return "Your order is on its way";
-  if (status === "cancelled" || status === "failed") return "This order needs attention";
-  return isPaid ? "We are preparing your order" : "Finish payment to confirm your order";
-}
-
-function isDeliveredOrShipped(status?: string) {
-  return ["delivered", "completed", "shipped", "out-for-delivery", "out_for_delivery"].includes(status || "");
-}
-
-function formatStatus(status?: string) {
-  const value = (status || "not started").replace(/[-_]/g, " ");
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function formatPaymentStatus(status?: string) {
-  const value = (status || "not started").replace(/_/g, " ");
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function paymentStatusClass(status?: string) {
-  switch (status) {
-    case "successful":
-      return "bg-emerald-50 text-emerald-700";
-    case "failed":
-      return "bg-rose-50 text-rose-700";
-    case "initiated":
-    case "pending":
-      return "bg-amber-50 text-amber-700";
-    default:
-      return "bg-slate-100 text-slate-700";
+  async function submit(productId: string) {
+    if (!token) return;
+    const draft = drafts[productId] || { rating: 5, comment: "" };
+    if (draft.comment.trim().length < 3) {
+      setMessages((current) => ({ ...current, [productId]: { tone: "error", text: "Please write a few words about the product." } }));
+      return;
+    }
+    setSubmitting(productId);
+    try {
+      await createReview(token, { orderId: order.id, productId, rating: draft.rating, comment: draft.comment.trim() });
+      setMessages((current) => ({ ...current, [productId]: { tone: "success", text: "Thank you. Your review is published." } }));
+      setOpenReview(null);
+    } catch (reviewError) {
+      setMessages((current) => ({ ...current, [productId]: { tone: "error", text: reviewError instanceof Error ? reviewError.message : "We couldn't submit your review." } }));
+    } finally {
+      setSubmitting(null);
+    }
   }
+
+  return (
+    <section className="card" aria-labelledby="order-items">
+      <h2 id="order-items" className="px-5 pt-5 font-semibold text-ink-950 sm:px-6">Items in this order</h2>
+      <ul className="mt-2 divide-y divide-sand-200">
+        {order.items?.map((item) => {
+          const draft = drafts[item.productId] || { rating: 5, comment: "" };
+          const message = messages[item.productId];
+          const reviewed = message?.tone === "success";
+          return (
+            <li key={item.productId} className="px-5 py-4 sm:px-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <Link href={`/products/${item.productId}`} className="font-medium text-ink-950 hover:text-brand-700">{item.name}</Link>
+                  <p className="mt-0.5 text-sm text-ink-700">{item.quantity} × {formatPrice(item.price)}</p>
+                </div>
+                <p className="shrink-0 font-semibold text-ink-950">{formatPrice(item.price * item.quantity)}</p>
+              </div>
+
+              {canReview ? (
+                <div className="mt-3">
+                  {message ? <p role="status" className={cn("text-sm", message.tone === "success" ? "text-emerald-700" : "text-red-700")}>{message.text}</p> : null}
+                  {!reviewed && openReview !== item.productId ? (
+                    <button type="button" onClick={() => setOpenReview(item.productId)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+                      <Star className="h-4 w-4" aria-hidden="true" /> Rate this product
+                    </button>
+                  ) : null}
+                  {!reviewed && openReview === item.productId ? (
+                    <div className="mt-2 rounded-xl border border-sand-200 bg-sand-50/70 p-3">
+                      <fieldset>
+                        <legend className="text-sm font-medium text-ink-950">Your rating</legend>
+                        <div className="mt-1 flex gap-1">
+                          {[1, 2, 3, 4, 5].map((value) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                              aria-pressed={draft.rating === value}
+                              onClick={() => setDrafts((current) => ({ ...current, [item.productId]: { ...draft, rating: value } }))}
+                              className="rounded p-0.5"
+                            >
+                              <Star className={cn("h-6 w-6", value <= draft.rating ? "fill-amber-400 text-amber-400" : "text-sand-300")} aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label htmlFor={`review-${item.productId}`} className="sr-only">Your review of {item.name}</label>
+                      <textarea
+                        id={`review-${item.productId}`}
+                        value={draft.comment}
+                        maxLength={1000}
+                        rows={3}
+                        onChange={(event) => setDrafts((current) => ({ ...current, [item.productId]: { ...draft, comment: event.target.value } }))}
+                        placeholder="How did this product work for you?"
+                        className="mt-2 w-full rounded-xl border border-sand-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm"
+                      />
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-xs text-ink-700">{draft.comment.length}/1,000</span>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setOpenReview(null)} className="btn-ghost h-9 py-0">Cancel</button>
+                          <button type="button" onClick={() => void submit(item.productId)} disabled={submitting === item.productId} className="btn-primary h-9 py-0">{submitting === item.productId ? "Sending…" : "Post review"}</button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }

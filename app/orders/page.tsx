@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function OrdersPage() {
   return (
-    <AccountShell title="My orders" description="Track payment and delivery for every order." breadcrumbs={[{ label: "My account", href: "/account" }, { label: "Orders" }]}>
+    <AccountShell title="My orders" description="Pay, track and reorder. Every receipt in one place." breadcrumbs={[{ label: "My account", href: "/account" }, { label: "Orders" }]}>
       <OrdersClient />
     </AccountShell>
   );

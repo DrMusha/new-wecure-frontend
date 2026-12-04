@@ -2,237 +2,176 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight, PackageSearch, Store, Truck } from "lucide-react";
 import { AuthMessage } from "@/components/auth-message";
-import { SectionMessage } from "@/components/section-message";
+import { BuyAgainButton } from "@/components/account/buy-again-button";
+import { OrderStatusPill } from "@/components/account/order-status-pill";
 import { getOrders, type Order } from "@/lib/backend";
+import { canPay, formatOrderDate, getOrderGroup, getOrderStage, isPickup, itemCount, orderLabel, type OrderGroup } from "@/lib/order-status";
+import { formatPrice } from "@/lib/site";
 import { getAuthToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 8;
 
-function formatStatus(status?: string) {
-  const value = (status || "processing").replace(/-/g, " ");
-  return value.charAt(0).toUpperCase() + value.slice(1);
+type Filter = "all" | OrderGroup;
+
+const filters: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "to-pay", label: "To pay" },
+  { value: "in-progress", label: "In progress" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+function isFilter(value: string | null): value is Filter {
+  return filters.some((filter) => filter.value === value);
 }
 
 export function OrdersClient() {
-  const [token, setToken] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [visible, setVisible] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    setToken(getAuthToken());
+    const requested = new URLSearchParams(window.location.search).get("show");
+    if (isFilter(requested)) setFilter(requested);
+
+    const token = getAuthToken();
+    if (!token) return;
+    getOrders(token)
+      .then((data) => setOrders(Array.isArray(data) ? data : []))
+      .catch(() => setError("We couldn't load your orders right now. Please refresh the page or try again shortly."))
+      .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    getOrders(token)
-      .then((data) => {
-        setOrders(data);
-        setPage(1);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load orders."))
-      .finally(() => setLoading(false));
-  }, [token]);
+  const counts = useMemo(() => {
+    const result: Record<Filter, number> = { all: orders.length, "to-pay": 0, "in-progress": 0, completed: 0, cancelled: 0 };
+    orders.forEach((order) => { result[getOrderGroup(order)] += 1; });
+    return result;
+  }, [orders]);
 
-  const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const paginatedOrders = useMemo(
-    () => orders.slice(startIndex, startIndex + PAGE_SIZE),
-    [orders, startIndex],
-  );
+  const filtered = useMemo(() => (filter === "all" ? orders : orders.filter((order) => getOrderGroup(order) === filter)), [orders, filter]);
 
-  useEffect(() => {
-    if (page > totalPages) {
-      setPage(totalPages);
-    }
-  }, [page, totalPages]);
-
-  if (!token) {
-    return (
-      <SectionMessage
-        title="Sign in to view your orders"
-        description="Please sign in to view your orders."
-        action={{ href: "/auth/login?next=/orders", label: "Sign in" }}
-      />
-    );
+  function chooseFilter(value: Filter) {
+    setFilter(value);
+    setVisible(PAGE_SIZE);
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("show");
+    else url.searchParams.set("show", value);
+    window.history.replaceState(null, "", url.toString());
   }
 
   if (loading) {
-    return <SectionMessage title="Loading orders" description="Please wait while we fetch your order history." />;
+    return (
+      <div className="space-y-3" aria-busy="true" aria-label="Loading orders">
+        {Array.from({ length: 3 }, (_, index) => <div key={index} className="h-40 animate-pulse rounded-2xl bg-white" />)}
+      </div>
+    );
   }
+
+  if (error) return <AuthMessage tone="error">{error}</AuthMessage>;
 
   if (orders.length === 0) {
-    return <SectionMessage title="No orders yet" description="Once you place a checkout, the order history will appear here." action={{ href: "/products", label: "Start shopping" }} />;
-  }
-
-  function goToPreviousPage() {
-    setPage((current) => Math.max(1, current - 1));
-  }
-
-  function goToNextPage() {
-    setPage((current) => Math.min(totalPages, current + 1));
+    return (
+      <section className="card p-8 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700"><PackageSearch className="h-6 w-6" aria-hidden="true" /></span>
+        <h2 className="mt-4 text-lg font-semibold text-ink-950">No orders yet</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink-700">When you place an order, you can pay, track it and see your receipt here.</p>
+        <Link href="/products" className="btn-primary mt-5">Start shopping</Link>
+      </section>
+    );
   }
 
   return (
     <div className="space-y-4">
-      {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
-
-      <div className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-sand-200 px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">Order history</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink-950 sm:text-2xl">Your recent purchases</h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-ink-900/60"><p>Showing {startIndex + 1}-{Math.min(startIndex + PAGE_SIZE, orders.length)} of {orders.length}</p><Link href="/products" className="font-semibold text-brand-700 hover:text-brand-800">Shop again</Link></div>
-        </div>
-
-        <div className="hidden overflow-x-auto sm:block">
-          <table className="min-w-full divide-y divide-slate-200/70">
-            <thead className="bg-sand-50">
-              <tr className="text-left text-xs font-semibold uppercase tracking-[0.22em] text-ink-900/50">
-                <th className="px-5 py-4">Order</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Payment</th>
-                <th className="px-5 py-4">Items</th>
-                <th className="px-5 py-4">Amount</th>
-                <th className="px-5 py-4">Date</th>
-                <th className="px-5 py-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/70 bg-white">
-              {paginatedOrders.map((order) => (
-                <tr key={order.id} className="align-top transition hover:bg-sand-50/70">
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-semibold text-ink-950">{order.orderNumber || order.id}</p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}>
-                      {formatStatus(order.status)}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${paymentStatusClass(order.payment?.status)}`}>
-                      {formatPaymentStatus(order.payment?.status)}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-sm text-ink-900/70">{order.items?.length || 0} items</td>
-                  <td className="px-5 py-4 text-sm font-semibold text-ink-950">
-                    ZMW {Number(order.amount || 0).toFixed(2)}
-                  </td>
-                  <td className="px-5 py-4 text-sm text-ink-900/70">
-                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <Link
-                      href={`/orders/${order.id}`}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
-                    >
-                      Details <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="divide-y divide-sand-200 sm:hidden">
-          {paginatedOrders.map((order) => (
-            <article key={order.id} className="p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink-950">{order.orderNumber || order.id}</p>
-                  <p className="mt-1 text-xs text-ink-900/55">{order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable"}</p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold text-ink-950">ZMW {Number(order.amount || 0).toFixed(2)}</span>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}>{formatStatus(order.status)}</span>
-                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${paymentStatusClass(order.payment?.status)}`}>{formatPaymentStatus(order.payment?.status)}</span>
-                <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{order.items?.length || 0} items</span>
-              </div>
-              <Link href={`/orders/${order.id}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:text-brand-800">View order details <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            </article>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-sand-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-900/60">
-            Page {currentPage} of {totalPages}
-          </p>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+      <div role="tablist" aria-label="Filter orders" className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0">
+        {filters.filter((item) => item.value === "all" || counts[item.value] > 0 || item.value === "to-pay" || item.value === "in-progress" || item.value === "completed").map((item) => {
+          const selected = filter === item.value;
+          return (
             <button
+              key={item.value}
               type="button"
-              onClick={goToPreviousPage}
-              disabled={currentPage === 1}
+              role="tab"
+              aria-selected={selected}
+              onClick={() => chooseFilter(item.value)}
               className={cn(
-                "inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 sm:flex-none",
-                currentPage === 1
-                  ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
-                  : "border-ink-900/10 bg-white text-ink-900 hover:border-brand-300 hover:text-brand-600",
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition",
+                selected ? "bg-ink-950 text-white ring-ink-950" : "bg-white text-ink-800 ring-sand-200 hover:ring-brand-200",
               )}
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
+              {item.label}
+              <span className={cn("rounded-full px-1.5 text-xs", selected ? "bg-white/20" : "bg-sand-100 text-ink-700")}>{counts[item.value]}</span>
             </button>
-            <button
-              type="button"
-              onClick={goToNextPage}
-              disabled={currentPage === totalPages}
-              className={cn(
-                "inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 sm:flex-none",
-                currentPage === totalPages
-                  ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
-                  : "border-ink-900/10 bg-white text-ink-900 hover:border-brand-300 hover:text-brand-600",
-              )}
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+          );
+        })}
       </div>
+
+      {filtered.length === 0 ? (
+        <div className="card p-6 text-center text-sm text-ink-700">
+          No orders here. <button type="button" onClick={() => chooseFilter("all")} className="font-semibold text-brand-700 hover:underline">Show all orders</button>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {filtered.slice(0, visible).map((order) => <OrderCard key={order.id} order={order} />)}
+        </ul>
+      )}
+
+      {filtered.length > visible ? (
+        <div className="text-center">
+          <button type="button" onClick={() => setVisible((value) => value + PAGE_SIZE)} className="btn-secondary">
+            Show more orders ({filtered.length - visible} left)
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function formatPaymentStatus(status?: string) {
-  if (!status) return "Not started";
-  return formatStatus(status);
-}
-function orderStatusClass(status?: string) {
-  switch (status) {
-    case "delivered":
-    case "completed":
-      return "bg-emerald-50 text-emerald-700";
-    case "cancelled":
-    case "failed":
-      return "bg-rose-50 text-rose-700";
-    case "out-for-delivery":
-    case "shipped":
-      return "bg-amber-50 text-amber-700";
-    default:
-      return "bg-brand-50 text-brand-700";
-  }
-}
-function paymentStatusClass(status?: string) {
-  switch (status) {
-    case "successful":
-      return "bg-emerald-50 text-emerald-700";
-    case "failed":
-      return "bg-rose-50 text-rose-700";
-    case "initiated":
-    case "pending":
-      return "bg-amber-50 text-amber-700";
-    default:
-      return "bg-slate-100 text-slate-700";
-  }
+function OrderCard({ order }: { order: Order }) {
+  const stage = getOrderStage(order);
+  const count = itemCount(order);
+  const items = order.items || [];
+  const pickup = isPickup(order);
+
+  return (
+    <li className="card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-sand-50/70 px-4 py-3 sm:px-5">
+        <p className="text-sm text-ink-700">
+          <span className="font-semibold text-ink-950">{orderLabel(order)}</span> · {formatOrderDate(order.createdAt)}
+        </p>
+        <OrderStatusPill order={order} />
+      </div>
+
+      <Link href={`/orders/${order.id}`} className="group flex items-center gap-4 px-4 py-4 transition hover:bg-sand-50/50 sm:px-5">
+        <div className="min-w-0 flex-1">
+          <ul className="space-y-0.5 text-sm">
+            {items.slice(0, 3).map((item) => (
+              <li key={item.productId} className="truncate text-ink-950">
+                <span className="text-ink-700">{item.quantity}×</span> {item.name}
+              </li>
+            ))}
+            {items.length > 3 ? <li className="text-ink-700">and {items.length - 3} more</li> : null}
+          </ul>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-700">
+            <span className="inline-flex items-center gap-1">{pickup ? <Store className="h-3.5 w-3.5" aria-hidden="true" /> : <Truck className="h-3.5 w-3.5" aria-hidden="true" />}{pickup ? "Branch pickup" : "Delivery"}</span>
+            <span>{count} {count === 1 ? "item" : "items"}</span>
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-xs text-ink-700">Total</p>
+          <p className="font-semibold text-ink-950">{formatPrice(order.amount)}</p>
+        </div>
+        <ChevronRight className="hidden h-5 w-5 shrink-0 text-ink-700 transition group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
+      </Link>
+
+      <div className="flex flex-wrap gap-2 border-t border-sand-200 px-4 py-3 sm:px-5">
+        {canPay(order) ? <Link href={`/checkout/${order.id}`} className="btn-primary h-10 py-0">Pay now</Link> : null}
+        <Link href={`/orders/${order.id}`} className="btn-secondary h-10 py-0">{stage === "delivered" || stage === "cancelled" ? "View receipt" : "Track order"}</Link>
+        {stage === "delivered" || stage === "cancelled" ? <BuyAgainButton order={order} className="h-10 py-0" /> : null}
+      </div>
+    </li>
+  );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ClipboardList, HeartPulse, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, Gift, HeartPulse, LogOut, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { clearAuthSession, getAuthUser, type AuthUser } from "@/lib/session";
 
 export function AuthStatus() {
@@ -78,6 +78,8 @@ export function AuthStatus() {
           <MenuLink href="/account" icon={UserRound} label="My account" onClick={() => setOpen(false)} />
           <MenuLink href="/orders" icon={ClipboardList} label="My orders" onClick={() => setOpen(false)} />
           <MenuLink href="/medical-card" icon={HeartPulse} label="Health card" onClick={() => setOpen(false)} />
+          <MenuLink href="/loyalty" icon={Gift} label="Rewards" onClick={() => setOpen(false)} />
+          <MenuLink href="/account/profile" icon={MapPin} label="Profile & address" onClick={() => setOpen(false)} />
           {isAdmin ? <MenuLink href="/admin/payments" icon={ShieldCheck} label="Admin" onClick={() => setOpen(false)} /> : null}
           <div className="my-1 h-px bg-sand-100" />
           <button type="button" role="menuitem" onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-800 hover:bg-sand-50">
