@@ -348,7 +348,7 @@ export function BagClient() {
               <legend className="sr-only">Delivery method</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 {([
-                  { value: "delivery", title: "Deliver to me", text: "Across Lusaka. Fee shown before you pay.", icon: Truck },
+                  { value: "delivery", title: "Deliver to me", text: "Anywhere in Zambia. Fee confirmed before you pay.", icon: Truck },
                   { value: "pickup", title: "Collect from a branch", text: "Free. We'll message you when it's ready.", icon: Store },
                 ] as const).map((option) => {
                   const Icon = option.icon;

@@ -17,7 +17,7 @@ const values = [
   { icon: BadgeCheck, title: "Genuine medicines only", text: "Every product is sourced, stored and dispensed by our pharmacy team." },
   { icon: HeartHandshake, title: "Advice you can trust", text: "Our pharmacists check prescriptions and are available to answer questions any time." },
   { icon: Lock, title: "Private and secure", text: "Your health information and payments are handled with care and never sold." },
-  { icon: Truck, title: "Convenient for you", text: "Order online, then get delivery across Lusaka or collect from a branch." },
+  { icon: Truck, title: "Convenient for you", text: "Order online, then get delivery anywhere in Zambia or collect from a branch." },
 ];
 
 export default function AboutPage() {

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  keywords: ["online pharmacy Zambia", "buy medicine online Lusaka", "WeCure Pharmacy", "pharmacy delivery Lusaka", "prescription upload"],
+  keywords: ["online pharmacy Zambia", "buy medicine online Lusaka", "WeCure Pharmacy", "pharmacy delivery Zambia", "pharmacy delivery Lusaka", "prescription upload"],
   icons: { icon: "/assets/wecure-icon.png", apple: "/assets/wecure-icon.png" },
   openGraph: {
     type: "website",

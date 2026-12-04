@@ -29,7 +29,7 @@ const promises = [
   { icon: BadgeCheck, title: "Genuine medicines", text: "Sourced from approved suppliers" },
   { icon: MessageCircle, title: "Real pharmacists", text: "Advice by phone or WhatsApp" },
   { icon: Lock, title: "Secure payments", text: site.cardPayments ? "Mobile money and card" : "MTN, Airtel & Zamtel mobile money" },
-  { icon: Truck, title: "Delivery or pickup", text: "Across Lusaka and our branches" },
+  { icon: Truck, title: "Delivery or pickup", text: "Across Zambia, or pickup at our branches" },
 ];
 
 export function SiteFooter() {

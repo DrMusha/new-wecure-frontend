@@ -3,7 +3,7 @@ export const site = {
   shortName: "WeCure",
   tagline: "Genuine medicines, delivered with care.",
   description:
-    "Order genuine medicines, wellness and personal care products online from WeCure Pharmacy in Zambia. Licensed pharmacists, secure mobile money payments, and delivery across Lusaka.",
+    "Order genuine medicines, wellness and personal care products online from WeCure Pharmacy in Zambia. Licensed pharmacists, secure mobile money payments, and delivery across Zambia.",
   phone: "+260771230217",
   phoneDisplay: "+260 771 230 217",
   whatsapp: "https://wa.me/260771230217",

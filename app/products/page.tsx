@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   }
   return {
     title: "Shop medicines & health products",
-    description: "Browse genuine medicines, vitamins, baby care, first aid and personal care from WeCure Pharmacy. Pay with mobile money and get delivery in Lusaka.",
+    description: "Browse genuine medicines, vitamins, baby care, first aid and personal care from WeCure Pharmacy. Pay with mobile money and get delivery across Zambia.",
     alternates: { canonical: "/products" },
   };
 }

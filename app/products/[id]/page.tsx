@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const { id } = await params;
   const product = await loadProduct(id);
   if (!product) return { title: "Product not found" };
-  const description = product.description?.slice(0, 155) || `Buy ${product.name}${product.packSize ? ` (${product.packSize})` : ""} online from WeCure Pharmacy for ${formatPrice(product.price)}. Delivery in Lusaka.`;
+  const description = product.description?.slice(0, 155) || `Buy ${product.name}${product.packSize ? ` (${product.packSize})` : ""} online from WeCure Pharmacy for ${formatPrice(product.price)}. Delivery across Zambia.`;
   return {
     title: product.name,
     description,
@@ -115,7 +115,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
             <ul className="mt-6 divide-y divide-sand-200 rounded-2xl border border-sand-200 text-sm">
               <li className="flex items-start gap-3 p-4"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span><span className="font-semibold">Genuine product.</span> Supplied and dispensed by WeCure Pharmacy.</span></li>
-              <li className="flex items-start gap-3 p-4"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span><span className="font-semibold">Delivery or pickup.</span> Delivery across Lusaka, or collect from a WeCure branch.</span></li>
+              <li className="flex items-start gap-3 p-4"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span><span className="font-semibold">Delivery or pickup.</span> Delivery across Zambia, or collect from a WeCure branch.</span></li>
               <li className="flex items-start gap-3 p-4"><Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span className="min-w-0"><span className="font-semibold">Secure payment.</span> {site.cardPayments ? "Mobile money or card." : "Pay with mobile money."}<PaymentBadges size="xs" className="mt-2" /></span></li>
             </ul>
           </div>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const faqs = [
   { q: "How do I order prescription medicine?", a: "Add the medicine to your bag and upload a clear photo of your valid prescription. A pharmacist reviews it, confirms your order and contacts you if anything needs checking." },
   { q: "How do I pay?", a: "Pay with MTN, Airtel or Zamtel mobile money. You approve the payment on your own phone with your PIN, and WeCure never sees it." },
-  { q: "Where do you deliver?", a: "We deliver across Lusaka, and you'll see the delivery fee before you pay. For other towns, our team confirms the fee with you first. You can also collect from any branch for free." },
+  { q: "Where do you deliver?", a: "We deliver across Zambia. In Lusaka you'll see the delivery fee before you pay, and for other towns our team confirms the fee with you first. You can also collect from any branch for free." },
   { q: "How do I track my order?", a: "Sign in and open My orders to see the payment and delivery status of every order. You can also call or WhatsApp us with your order number." },
 ];
 

@@ -15,7 +15,7 @@ const quickSearches = [
 const assurances = [
   { icon: BadgeCheck, label: "Genuine, pharmacist-checked medicines" },
   { icon: Lock, label: site.cardPayments ? "Secure mobile money & card payments" : "Secure mobile money payments" },
-  { icon: Truck, label: "Delivery in Lusaka or branch pickup" },
+  { icon: Truck, label: "Delivery across Zambia or branch pickup" },
 ];
 
 export function Hero() {
@@ -24,7 +24,7 @@ export function Hero() {
       <div className="container-page grid items-center gap-10 py-8 sm:py-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-16">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" /> Zambia&apos;s online pharmacy · {site.hours}
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" /> Zambia&apos;s No.1 Online Pharmacy<span className="text-brand-300" aria-hidden="true">·</span><span className="sm:hidden">Open 24/7</span><span className="hidden sm:inline">{site.hours}</span>
           </p>
           <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight text-ink-950 sm:text-5xl lg:text-[3.4rem]">
             Genuine medicines, <span className="text-brand-600">delivered with care.</span>

@@ -9,7 +9,7 @@ export function EmergencyBanner() {
         <p className="flex min-w-0 items-center gap-2">
           <BadgeCheck className="h-4 w-4 shrink-0 text-plum-200" aria-hidden="true" />
           <span className="truncate"><span className="font-semibold">Licensed pharmacy</span><span className="hidden sm:inline"> · Pharmacists available 24/7</span></span>
-          <span className="hidden items-center gap-1.5 text-white/85 lg:inline-flex"><Truck className="ml-3 h-4 w-4" aria-hidden="true" />Delivery across Lusaka &amp; pickup at 3 branches</span>
+          <span className="hidden items-center gap-1.5 text-white/85 lg:inline-flex"><Truck className="ml-3 h-4 w-4" aria-hidden="true" />Delivery across Zambia &amp; pickup at 3 branches</span>
         </p>
         <div className="flex shrink-0 items-center gap-4 font-semibold">
           <a href={`tel:${site.phone}`} className="inline-flex items-center gap-1.5 hover:text-plum-100">

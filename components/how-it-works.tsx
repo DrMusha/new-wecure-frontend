@@ -4,7 +4,7 @@ import { site } from "@/lib/site";
 const steps = [
   { icon: Search, title: "Find your medicine", text: "Search by name or browse categories. Every product shows its pack size and price." },
   { icon: CreditCard, title: "Pay securely", text: `Pay with MTN, Airtel or Zamtel mobile money${site.cardPayments ? ", or by card" : ""}. You approve every payment yourself.` },
-  { icon: PackageCheck, title: "Delivered or collected", text: "We deliver across Lusaka, or you can collect from one of our branches. Track every order in your account." },
+  { icon: PackageCheck, title: "Delivered or collected", text: "We deliver across Zambia, or you can collect from one of our branches. Track every order in your account." },
 ];
 
 export function HowItWorks() {

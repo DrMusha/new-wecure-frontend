@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
     const category = await getCategory(id);
     return {
       title: `${category.name} | Buy online in Zambia`,
-      description: category.description || `Shop ${category.name.toLowerCase()} products from WeCure Pharmacy with delivery in Lusaka.`,
+      description: category.description || `Shop ${category.name.toLowerCase()} products from WeCure Pharmacy with delivery across Zambia.`,
       alternates: { canonical: `/categories/${id}` },
     };
   } catch {
