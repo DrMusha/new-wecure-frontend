@@ -1,0 +1,285 @@
+# Deploying the WeCure frontend to the VPS
+
+This runbook deploys the `main` branch of this repository to the existing VPS.
+It deliberately uses a manual, verified release process: changes are tested on a
+developer machine, pushed to GitHub, then pulled, built, and restarted on the
+server.
+
+## Current architecture
+
+```text
+Browser
+  |
+  +-- https://staging.wecurepharmacy.com
+  |       |
+  |       +-- Caddy (ports 80 and 443)
+  |              |
+  |              +-- /              -> Next.js frontend, 127.0.0.1:3011
+  |              +-- /backend/*     -> Go backend, 127.0.0.1:8080
+  |
+  +-- https://www.wecurepharmacy.com
+          |
+          +-- currently serves the old frontend on 127.0.0.1:3010
+```
+
+The new frontend is intentionally not public on port `3011`. Caddy is the only
+public entry point. Keep ports `3011` and `8080` bound to `127.0.0.1`.
+
+## Important locations
+
+| Purpose | Location |
+| --- | --- |
+| Local repository | `C:\Mwambu\wecure\wecure-frontend` |
+| GitHub repository | `git@github.com:DrMusha/new-wecure-frontend.git` |
+| VPS checkout | `/srv/wecure-frontend/app` |
+| VPS service account | `wecure-frontend` |
+| Frontend systemd service | `wecure-frontend.service` |
+| Frontend private address | `http://127.0.0.1:3011` |
+| Backend private address | `http://127.0.0.1:8080` |
+| Caddy configuration | `/etc/caddy/Caddyfile` |
+
+## One-time server prerequisites
+
+These steps have already been completed on the current VPS. They are included
+so the deployment can be reproduced on another server.
+
+1. Install Node.js 22, Git, and Caddy. Allow only SSH, HTTP, and HTTPS through
+   the firewall. Caddy owns public ports 80 and 443.
+2. Create the restricted service account and application directory:
+
+   ```bash
+   sudo useradd --system --create-home --home-dir /srv/wecure-frontend --shell /usr/sbin/nologin wecure-frontend
+   sudo install -d -o wecure-frontend -g wecure-frontend -m 750 /srv/wecure-frontend/app
+   ```
+
+3. Create an SSH deploy key as `wecure-frontend`, add its public key to the
+   GitHub repository as a read-only deploy key, then clone `main` into
+   `/srv/wecure-frontend/app`.
+4. Create `/srv/wecure-frontend/app/.env`, owned by `wecure-frontend` and mode
+   `600`. Do not commit this file.
+
+   Staging values are:
+
+   ```dotenv
+   NEXT_PUBLIC_API_BASE_URL=/backend
+   NEXT_PUBLIC_API_URL=/backend
+   BACKEND_PROXY_TARGET=http://127.0.0.1:8080
+   NEXT_PUBLIC_SITE_URL=https://staging.wecurepharmacy.com
+   NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false
+   ```
+
+   `BACKEND_PROXY_TARGET` is used while building the Next.js rewrite. If it
+   changes, a new build is required. Keep browser-visible API URLs relative
+   (`/backend`) so the browser talks to Caddy over HTTPS.
+5. Create and enable `/etc/systemd/system/wecure-frontend.service`:
+
+   ```ini
+   [Unit]
+   Description=WeCure replacement frontend
+   After=network.target
+
+   [Service]
+   Type=simple
+   User=wecure-frontend
+   Group=wecure-frontend
+   WorkingDirectory=/srv/wecure-frontend/app
+   Environment=NODE_ENV=production
+   ExecStart=/usr/bin/node /srv/wecure-frontend/app/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3011
+   Restart=on-failure
+   RestartSec=5
+   NoNewPrivileges=true
+   PrivateTmp=true
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   Then run:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now wecure-frontend
+   ```
+
+6. Configure the staging Caddy site and validate it before reloading Caddy:
+
+   ```caddyfile
+   staging.wecurepharmacy.com {
+       handle /backend/* {
+           uri strip_prefix /backend
+           reverse_proxy 127.0.0.1:8080
+       }
+
+       handle {
+           reverse_proxy 127.0.0.1:3011
+       }
+   }
+   ```
+
+   ```bash
+   sudo caddy fmt --overwrite /etc/caddy/Caddyfile
+   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   sudo systemctl reload caddy
+   ```
+
+## Routine deployment: laptop to staging
+
+### 1. On the development machine: test and push a committed change
+
+Open PowerShell in the repository:
+
+```powershell
+Set-Location C:\Mwambu\wecure\wecure-frontend
+git status
+npm ci
+npm run verify
+git diff --check
+git add <the-files-you-intend-to-release>
+git commit -m "Describe the frontend change"
+git push origin main
+```
+
+What these commands do:
+
+- `npm ci` installs exactly the versions in `package-lock.json`.
+- `npm run verify` runs the TypeScript check, tests, and production build.
+- `git diff --check` catches whitespace errors before committing.
+- `git push origin main` makes the tested commit available to the VPS.
+
+Do not commit `.env.local`, `.env`, credentials, or VPS private keys. Do not
+run `npm audit fix` as part of a deployment: dependency upgrades should be made,
+reviewed, and tested in their own change.
+
+### 2. On the VPS: pull, build, and restart
+
+Connect to the server:
+
+```bash
+ssh root@144.91.114.173
+```
+
+First confirm the checkout is clean. A clean checkout prevents a server-only
+edit from being overwritten or from blocking the deployment:
+
+```bash
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app status --short
+```
+
+It should print nothing. If it shows a change, stop and inspect it before
+continuing.
+
+Pull the exact fast-forward history from GitHub:
+
+```bash
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app pull --ff-only
+```
+
+Install the lockfile dependencies and create the production build:
+
+```bash
+cd /srv/wecure-frontend/app
+sudo -u wecure-frontend npm ci
+sudo -u wecure-frontend npm run verify
+```
+
+Restart the service so it starts the newly built application:
+
+```bash
+sudo systemctl restart wecure-frontend
+sudo systemctl status wecure-frontend --no-pager
+```
+
+### 3. Verify staging
+
+Check the process locally, then the public HTTPS route and backend proxy:
+
+```bash
+curl -I http://127.0.0.1:3011
+curl -I https://staging.wecurepharmacy.com
+curl --fail https://staging.wecurepharmacy.com/backend/ready
+curl -sS -o /dev/null -w "%{http_code}\n" https://staging.wecurepharmacy.com/backend/api/v1/products
+```
+
+Expected results are HTTP `200` for the frontend and products endpoint, and a
+successful `{"status":"ready"}` response from the ready endpoint. Finally,
+open the staging site in a browser and test the feature that changed.
+
+If the service does not start, inspect its latest logs:
+
+```bash
+sudo journalctl -u wecure-frontend -n 100 --no-pager
+```
+
+## Roll back a bad frontend release
+
+Use a known-good commit from the repository history. This only changes the
+frontend checkout and does not touch the backend or Caddy.
+
+```bash
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app log --oneline -10
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app checkout <known-good-commit>
+cd /srv/wecure-frontend/app
+sudo -u wecure-frontend npm ci
+sudo -u wecure-frontend npm run build
+sudo systemctl restart wecure-frontend
+curl -I https://staging.wecurepharmacy.com
+```
+
+After the incident, return to `main` before the next normal deployment:
+
+```bash
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app checkout main
+sudo -u wecure-frontend git -C /srv/wecure-frontend/app pull --ff-only
+```
+
+## Production cutover (later, after staging approval)
+
+Do not perform this merely because a staging deployment succeeds. First obtain
+approval, verify all required user flows on staging, and back up the Caddyfile:
+
+```bash
+sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-frontend-cutover
+sudo nano /etc/caddy/Caddyfile
+```
+
+Replace the current `www.wecurepharmacy.com` reverse proxy to port `3010` with:
+
+```caddyfile
+www.wecurepharmacy.com {
+    handle /backend/* {
+        uri strip_prefix /backend
+        reverse_proxy 127.0.0.1:8080
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:3011
+    }
+}
+
+wecurepharmacy.com {
+    redir https://www.wecurepharmacy.com{uri} permanent
+}
+```
+
+Validate and reload without stopping Caddy:
+
+```bash
+sudo caddy fmt --overwrite /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+curl -I https://www.wecurepharmacy.com
+curl --fail https://www.wecurepharmacy.com/backend/ready
+```
+
+If the cutover must be reverted, restore the saved Caddyfile, validate it, and
+reload Caddy:
+
+```bash
+sudo cp -a /etc/caddy/Caddyfile.before-frontend-cutover /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+```
+
+Keep the old frontend service on port `3010` until the new production frontend
+has been stable for an agreed period. Decommissioning it is a separate, planned
+change.
