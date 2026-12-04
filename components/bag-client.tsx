@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,20 @@ type DeliveryState = {
 
 type ActiveCheckoutStep = "bag" | "delivery" | "payment";
 
+const stepOrder: Record<ActiveCheckoutStep, number> = { bag: 0, delivery: 1, payment: 2 };
+
+function readStepParam(): ActiveCheckoutStep {
+  const value = new URLSearchParams(window.location.search).get("step");
+  return value === "delivery" || value === "payment" ? value : "bag";
+}
+
+function stepUrl(step: ActiveCheckoutStep) {
+  const url = new URL(window.location.href);
+  if (step === "bag") url.searchParams.delete("step");
+  else url.searchParams.set("step", step);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 const emptyDelivery: DeliveryState = {
   address: "",
   city: "",
@@ -66,6 +80,26 @@ export function BagClient() {
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<ActiveCheckoutStep>("bag");
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  // The step this visit started on. Steps after it were pushed into browser history,
+  // so the phone's Back button walks back through payment → delivery → bag.
+  const baseStep = useRef(0);
+
+  const goToStep = useCallback((step: ActiveCheckoutStep, mode: "push" | "replace" = "push") => {
+    setActiveStep(step);
+    const url = stepUrl(step);
+    if (mode === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  /** Go back to an earlier step, using browser history when this visit pushed it. */
+  function stepBack(step: ActiveCheckoutStep) {
+    setError(null);
+    const distance = stepOrder[activeStep] - stepOrder[step];
+    if (distance <= 0) return;
+    if (distance <= stepOrder[activeStep] - baseStep.current) window.history.go(-distance);
+    else goToStep(step, "replace");
+  }
 
   useEffect(() => {
     setCart(getCart());
@@ -76,7 +110,10 @@ export function BagClient() {
       setPrescription(checkoutResume.prescription);
       setDeliveryMethod(checkoutResume.deliveryMethod);
       setBranchId(checkoutResume.branchId);
-      setActiveStep(resumeCheckoutStep(checkoutResume));
+      const resumed = resumeCheckoutStep(checkoutResume);
+      setActiveStep(resumed);
+      baseStep.current = stepOrder[resumed];
+      window.history.replaceState(null, "", stepUrl(resumed));
       if (checkoutResume.activeStep === "payment") {
         setMessage("Your delivery details were restored. Please reconfirm delivery charges before payment.");
       }
@@ -88,8 +125,33 @@ export function BagClient() {
       if (checkoutResume?.prescription === uploadedPrescription) setPrescription("");
     }
 
+    // A reload on ?step=delivery keeps you on delivery; a reload on review needs a fresh quote.
+    if (!checkoutResume) {
+      const fromUrl = readStepParam();
+      const start = fromUrl !== "bag" && getCart().length > 0 ? "delivery" : "bag";
+      setActiveStep(start);
+      baseStep.current = stepOrder[start];
+      if (fromUrl !== start) window.history.replaceState(null, "", stepUrl(start));
+    }
+
     setUserEmail(getAuthUser()?.email ?? null);
   }, []);
+
+  useEffect(() => {
+    function onPopState() {
+      setError(null);
+      const step = readStepParam();
+      setActiveStep(step);
+      if (stepOrder[step] < baseStep.current) baseStep.current = stepOrder[step];
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Forward-navigating to review after its quote was lost (e.g. Back then Forward much later) falls back to delivery.
+  useEffect(() => {
+    if (activeStep === "payment" && !quote && token) goToStep("delivery", "replace");
+  }, [activeStep, quote, token, goToStep]);
 
   useEffect(() => {
     if (!token) return;
@@ -158,7 +220,7 @@ export function BagClient() {
       return;
     }
     setError(null);
-    setActiveStep("delivery");
+    goToStep("delivery");
   }
 
   function continueAfterAuthentication() {
@@ -206,7 +268,7 @@ export function BagClient() {
       return;
     }
     setError(null);
-    setActiveStep("payment");
+    goToStep("payment");
   }
 
   async function handleCheckout() {
@@ -284,7 +346,7 @@ export function BagClient() {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
       <div className="min-w-0 space-y-5">
-        <CheckoutSteps current={activeStep} />
+        <CheckoutSteps current={activeStep} onStepClick={(step) => { if (step === "bag" || step === "delivery") stepBack(step); }} />
 
         {prescriptionId ? (
           <div className="flex items-start gap-3 rounded-2xl border border-plum-200 bg-plum-50 p-4 text-sm text-ink-900">
@@ -419,7 +481,7 @@ export function BagClient() {
               </div>
             </div>
             {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
-            <button type="button" onClick={() => { setError(null); setActiveStep("bag"); }} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
+            <button type="button" onClick={() => stepBack("bag")} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to bag
             </button>
           </section>
@@ -445,7 +507,7 @@ export function BagClient() {
             )}
             {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
             {message ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
-            <button type="button" onClick={() => { setError(null); setActiveStep("delivery"); }} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
+            <button type="button" onClick={() => stepBack("delivery")} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change delivery details
             </button>
           </section>

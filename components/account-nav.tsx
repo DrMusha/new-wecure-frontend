@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { ClipboardList, Gift, HeartPulse, LayoutDashboard, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,9 +21,20 @@ export function isAccountLinkActive(pathname: string, href: string, exact?: bool
 /** Phone and tablet account tabs. Desktop uses the sidebar instead. */
 export function AccountNav() {
   const pathname = usePathname() || "";
+  const navRef = useRef<HTMLElement>(null);
+
+  // Keep the current tab in view on narrow phones, where later tabs start off-screen.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    const navBox = nav.getBoundingClientRect();
+    const tabBox = active.getBoundingClientRect();
+    nav.scrollLeft += tabBox.left - navBox.left - (navBox.width - tabBox.width) / 2;
+  }, [pathname]);
 
   return (
-    <nav aria-label="Account" className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6 lg:hidden">
+    <nav ref={navRef} aria-label="Account" className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6 lg:hidden">
       <ul className="flex min-w-max gap-2">
         {accountLinks.map(({ href, label, icon: Icon, exact }) => {
           const active = isAccountLinkActive(pathname, href, exact);

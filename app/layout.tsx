@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { NavigationManager } from "@/components/navigation/navigation-manager";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { getSiteUrl, site } from "@/lib/site";
@@ -45,7 +47,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={geist.variable}>
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={null}>
+          <NavigationManager />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

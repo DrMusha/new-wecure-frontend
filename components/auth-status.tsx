@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ClipboardList, Gift, HeartPulse, LogOut, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { clearAuthSession, getAuthUser, type AuthUser } from "@/lib/session";
 
@@ -12,9 +12,18 @@ export function AuthStatus() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const pathname = usePathname() || "/";
+  const [loginHref, setLoginHref] = useState("/auth/login");
+
   useEffect(() => {
     setUser(getAuthUser());
   }, []);
+
+  // Bring the visitor back to the page they were on after signing in.
+  useEffect(() => {
+    const current = `${window.location.pathname}${window.location.search}`;
+    setLoginHref(pathname === "/" || pathname.startsWith("/auth") ? "/auth/login" : `/auth/login?next=${encodeURIComponent(current)}`);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +52,7 @@ export function AuthStatus() {
   if (!user) {
     return (
       <Link
-        href="/auth/login"
+        href={loginHref}
         className="inline-flex h-10 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-900 transition hover:bg-sand-100 sm:px-3"
       >
         <UserRound className="h-5 w-5" aria-hidden="true" />

@@ -22,7 +22,7 @@ export function MobileNavigation() {
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
-          const active = item.href === "/" ? pathname === "/" : item.href === "/account" ? ["/account", "/orders", "/medical-card", "/loyalty"].some((path) => pathname.startsWith(path)) : pathname.startsWith(item.href);
+          const active = item.href === "/" ? pathname === "/" : item.href === "/account" ? ["/account", "/orders", "/medical-card", "/loyalty"].some((path) => pathname.startsWith(path)) : item.href === "/categories" ? ["/categories", "/products"].some((path) => pathname.startsWith(path)) : pathname.startsWith(item.href);
           return (
             <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn("flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition", active ? "text-brand-700" : "text-ink-700 hover:text-brand-700")}>
               <Icon className={cn("h-5 w-5", active && "stroke-[2.4]")} aria-hidden="true" />

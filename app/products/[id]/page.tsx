@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, ChevronDown, FileText, Lock, MessageCircle, Package, Phone, ShieldCheck, Store, Tag, Truck } from "lucide-react";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { BackToResults } from "@/components/navigation/back-link";
 import { ProductCard, discountPercent } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductPurchasePanel } from "@/components/product-purchase-panel";
@@ -78,15 +79,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
   return (
     <div className="min-h-screen bg-white text-ink-950">
       <SiteHeader />
-      <main id="content" className="container-page py-6 pb-28 sm:py-8 md:pb-8">
+      <main id="content" className="container-page py-3 pb-28 sm:py-8 md:pb-8">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-        <PageBreadcrumbs
-          items={[
-            { label: "Shop", href: "/products" },
-            ...(category ? [{ label: category.name, href: `/categories/${category.id}` }] : []),
-            { label: product.name },
-          ]}
-        />
+        <div className="flex items-center justify-between gap-4">
+          <PageBreadcrumbs
+            className="hidden sm:block"
+            items={[
+              { label: "Shop", href: "/products" },
+              ...(category ? [{ label: category.name, href: `/categories/${category.id}` }] : []),
+              { label: product.name },
+            ]}
+          />
+          <BackToResults className="-ml-1 shrink-0 sm:ml-0" />
+        </div>
 
         <div className="mt-4 grid grid-cols-1 gap-6 sm:mt-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12">
           <div className="lg:sticky lg:top-36 lg:self-start">
