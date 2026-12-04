@@ -37,7 +37,7 @@ export function AuthNewVerificationClient() {
   }
 
   return (
-    <div className="min-h-screen bg-mesh-radial">
+    <div className="min-h-screen bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-6 sm:px-6 lg:px-8">
         <Link href="/" className="text-sm font-semibold uppercase tracking-[0.24em] text-ink-700">
           WeCure
@@ -50,8 +50,8 @@ export function AuthNewVerificationClient() {
         mode="verify"
       >
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-900">Verification token</label>
+          <div className="">
+            <label className="field-label">Verification token</label>
             <Input value={token || manualToken} onChange={(e) => setManualToken(e.target.value)} placeholder="Enter token" />
           </div>
           {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}

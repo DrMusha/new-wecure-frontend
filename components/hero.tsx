@@ -1,68 +1,78 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { BadgeCheck, Lock, MessageCircle, Truck } from "lucide-react";
 import { HomepageProductSearch } from "@/components/homepage-product-search";
+import { site } from "@/lib/site";
+
+const quickSearches = [
+  { label: "Pain relief", href: "/products?search=pain" },
+  { label: "Vitamins", href: "/products?search=vitamin" },
+  { label: "Cold & flu", href: "/products?search=flu" },
+  { label: "Baby care", href: "/products?search=baby" },
+  { label: "Diabetes", href: "/products?search=diabet" },
+];
+
+const assurances = [
+  { icon: BadgeCheck, label: "Genuine, pharmacist-checked medicines" },
+  { icon: Lock, label: site.cardPayments ? "Secure mobile money & card payments" : "Secure mobile money payments" },
+  { icon: Truck, label: "Delivery in Lusaka or branch pickup" },
+];
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-white">
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-12">
-        <div className="grid w-full items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-x-12 lg:gap-y-8">
-          <div className="mx-auto max-w-2xl text-center lg:mx-0 lg:text-left">
-            <p className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-white px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700 shadow-sm sm:px-4 sm:text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Online pharmacy in Zambia
-            </p>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-950 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">
-              Your trusted pharmacy for everyday health.
-            </h1>
-            <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-ink-900/65 sm:text-lg sm:leading-8 lg:mx-0">
-              Search medicines, wellness products, and everyday care, then order securely in a few simple steps.
-            </p>
+    <section className="relative overflow-hidden bg-gradient-to-b from-brand-50 via-white to-white">
+      <div className="container-page grid items-center gap-10 py-8 sm:py-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-16">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" /> Zambia&apos;s online pharmacy · {site.hours}
+          </p>
+          <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight text-ink-950 sm:text-5xl lg:text-[3.4rem]">
+            Genuine medicines, <span className="text-brand-600">delivered with care.</span>
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-7 text-ink-700 sm:text-lg">
+            Order everyday medicines, vitamins and personal care from a licensed pharmacy. Upload a prescription, pay securely, and get it delivered or ready for pickup.
+          </p>
 
+          <HomepageProductSearch />
+
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 scrollbar-none sm:flex-wrap sm:overflow-visible">
+            <span className="shrink-0 self-center text-sm text-ink-700">Popular:</span>
+            {quickSearches.map((item) => (
+              <Link key={item.label} href={item.href} className="shrink-0 rounded-full border border-sand-200 bg-white px-3 py-1.5 text-sm font-medium text-ink-800 transition hover:border-brand-300 hover:text-brand-700">
+                {item.label}
+              </Link>
+            ))}
           </div>
 
-          <div className="relative mx-auto h-[22rem] w-full max-w-lg lg:mx-0 lg:h-[24rem] lg:max-w-none">
-            <div className="absolute bottom-0 left-0 h-[72%] w-[78%] overflow-hidden rounded-[2rem] border-4 border-white bg-white shadow-[0_30px_80px_-48px_rgba(15,23,42,0.62)] sm:rounded-[2.5rem]">
-              <Image src="/assets/image2.jpg" alt="WeCure pharmacy products" fill priority className="object-cover object-center" />
-              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.04)_42%,rgba(15,23,42,0.55)_100%)]" />
-              <p className="absolute bottom-5 left-5 right-5 text-sm font-semibold text-white sm:bottom-6 sm:left-6">Everyday care, all in one place.</p>
-            </div>
+          <ul className="mt-8 grid gap-3 text-sm text-ink-800 sm:grid-cols-3 sm:gap-4">
+            {assurances.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex items-start gap-2.5">
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <span className="leading-5">{label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-            <div className="absolute right-0 top-0 z-10 h-[78%] w-[76%] overflow-hidden rounded-[2rem] border-4 border-white bg-white shadow-[0_30px_80px_-42px_rgba(15,23,42,0.68)] sm:rounded-[2.5rem]">
-              <Image src="/assets/image1.jpg" alt="A WeCure pharmacist ready to help" fill className="object-cover object-[62%_center]" />
-              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.02)_42%,rgba(15,23,42,0.5)_100%)]" />
-              <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/80">WeCure Pharmacy</p>
-                <p className="mt-1 text-sm font-semibold text-white">Here to help you make clear, confident choices.</p>
+        <div className="relative mx-auto hidden w-full max-w-md lg:block">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-brand-100 shadow-[0_40px_80px_-40px_rgba(15,23,42,0.45)]">
+            <Image src="/assets/hero-pharmacist.jpg" alt="A WeCure pharmacist in the dispensary" fill priority sizes="(min-width: 1024px) 28rem, 0px" className="object-cover object-[60%_20%]" />
+          </div>
+          <div className="absolute -left-10 bottom-10 w-64 rounded-2xl border border-sand-200 bg-white p-4 shadow-xl">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>
+              <div>
+                <p className="text-sm font-semibold text-ink-950">Not sure what you need?</p>
+                <p className="text-xs text-ink-700">Our pharmacists are here to help.</p>
               </div>
             </div>
+            <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              Chat on WhatsApp
+            </a>
           </div>
-
-          <div className="mx-auto w-full max-w-4xl text-left lg:col-span-2">
-            <p className="mb-2 px-3 text-sm font-medium text-ink-900/60">What are you looking for?</p>
-            <HomepageProductSearch />
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-              <span className="mr-1 text-sm text-ink-900/55">Browse:</span>
-              {[
-                { label: "Medicines", href: "/products?search=medicine" },
-                { label: "Wellness", href: "/products?search=wellness" },
-                { label: "Baby care", href: "/products?search=baby" },
-              ].map((item) => (
-                <Link key={item.label} href={item.href} className="rounded-full border border-sand-200 bg-white px-3 py-1.5 text-sm font-medium text-ink-800 transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700">
-                  {item.label}
-                </Link>
-              ))}
-              <Link href="/categories" className="inline-flex items-center gap-1 px-2 py-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800">
-                All categories <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-
-            <div className="mt-6 grid gap-2 text-sm text-ink-900/65 sm:grid-cols-3">
-              {['Clear product details', 'Secure mobile money', 'Saved order history'].map((item) => (
-                <p key={item} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />{item}</p>
-              ))}
-            </div>
+          <div className="absolute -right-4 top-8 rounded-2xl border border-sand-200 bg-white px-4 py-3 shadow-lg">
+            <p className="text-xs text-ink-700">Pay with</p>
+            <p className="text-sm font-semibold text-ink-950">MTN · Airtel · Zamtel{site.cardPayments ? " · Card" : ""}</p>
           </div>
         </div>
       </div>

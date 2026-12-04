@@ -1,161 +1,159 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Package2, ShieldCheck, Sparkles } from "lucide-react";
-import { AddToCartButton } from "@/components/add-to-cart-button";
+import { notFound } from "next/navigation";
+import { BadgeCheck, FileText, Lock, MessageCircle, Phone, Truck } from "lucide-react";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
+import { ProductPurchasePanel } from "@/components/product-purchase-panel";
+import { PaymentBadges } from "@/components/payment-badges";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { getCategory, getProduct } from "@/lib/backend";
+import { getCategory, getProduct, listProducts, type Product } from "@/lib/backend";
+import { formatPrice, getSiteUrl, site } from "@/lib/site";
 
 type ProductPageProps = {
   params: Promise<{ id: string }>;
 };
 
-export async function generateMetadata({ params }: ProductPageProps) {
-  const { id } = await params;
+async function loadProduct(id: string): Promise<Product | null> {
   try {
     const product = await getProduct(id);
-    return {
-      title: `${product.name} | WeCure`,
-      description: product.description || "Product details from WeCure Pharmacy.",
-    };
+    return product.id ? product : null;
   } catch {
-    return {
-      title: "Product | WeCure",
-    };
+    return null;
   }
+}
+
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const product = await loadProduct(id);
+  if (!product) return { title: "Product not found" };
+  const description = product.description?.slice(0, 155) || `Buy ${product.name}${product.packSize ? ` (${product.packSize})` : ""} online from WeCure Pharmacy for ${formatPrice(product.price)}. Delivery in Lusaka.`;
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/products/${id}` },
+    openGraph: { title: product.name, description, images: product.images?.[0] ? [{ url: product.images[0] }] : undefined },
+  };
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { id } = await params;
-  const product = await getProduct(id);
-  const category = product.categoryId ? await getCategory(product.categoryId).catch(() => null) : null;
-  const images = product.images?.length ? product.images : ["/assets/product-placeholder.png"];
-  const price = Number(product.price).toFixed(2);
+  const product = await loadProduct(id);
+  if (!product) notFound();
+
+  const [category, related] = await Promise.all([
+    product.categoryId ? getCategory(product.categoryId).catch(() => null) : Promise.resolve(null),
+    product.categoryId ? listProducts({ status: "published", categoryId: product.categoryId, limit: 5 }).catch(() => []) : Promise.resolve([]),
+  ]);
+  const relatedProducts = related.filter((item) => item.id !== product.id).slice(0, 4);
   const hasPromotion = Boolean(product.originalPrice && product.originalPrice > product.price);
-  const status = product.status ? product.status.replace(/-/g, " ") : "published";
-  const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
-  const categoryLabel = category?.name || "Pharmacy essentials";
+  const siteUrl = getSiteUrl();
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description,
+    image: product.images?.length ? product.images : undefined,
+    category: category?.name,
+    brand: { "@type": "Brand", name: site.name },
+    offers: {
+      "@type": "Offer",
+      url: `${siteUrl}/products/${product.id}`,
+      priceCurrency: "ZMW",
+      price: product.price.toFixed(2),
+      availability: "https://schema.org/InStock",
+      seller: { "@type": "Organization", name: site.name },
+    },
+  };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,rgba(219,234,254,0.72),transparent_42%),linear-gradient(180deg,#f8fbff_0%,#eff5fb_56%,#ffffff_100%)] text-ink-950">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.16),transparent_38%),radial-gradient(circle_at_left,rgba(191,219,254,0.32),transparent_30%)]" />
+    <div className="min-h-screen bg-white text-ink-950">
       <SiteHeader />
-      <main id="content" className="relative mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+      <main id="content" className="container-page py-6 pb-28 sm:py-8 md:pb-8">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <PageBreadcrumbs
           items={[
-            { label: "Products", href: "/products" },
+            { label: "Shop", href: "/products" },
             ...(category ? [{ label: category.name, href: `/categories/${category.id}` }] : []),
             { label: product.name },
           ]}
         />
 
-        <Link
-          href="/products"
-          className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/80 px-4 py-2 text-sm font-medium text-ink-800 shadow-sm backdrop-blur transition hover:border-blue-200 hover:text-blue-600 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to products
-        </Link>
+        <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-12">
+          <ProductGallery images={product.images ?? []} name={product.name} />
 
-        <section className="mt-6 overflow-hidden rounded-[2rem] border border-white/80 bg-white/95 shadow-[0_24px_80px_-50px_rgba(15,23,42,0.45)] ring-1 ring-slate-200/70 backdrop-blur">
-          <div className="grid gap-0 lg:grid-cols-[1.05fr_0.95fr]">
-            <div className="p-3 sm:p-4">
-              <ProductGallery images={images} name={product.name} />
+          <div className="min-w-0">
+            {category ? <Link href={`/categories/${category.id}`} className="text-sm font-medium text-brand-700 hover:underline">{category.name}</Link> : null}
+            <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{product.name}</h1>
+            {product.packSize ? <p className="mt-1.5 text-sm text-ink-700">Pack size: <span className="font-medium text-ink-950">{product.packSize}</span></p> : null}
+
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-3xl font-semibold tracking-tight">{formatPrice(product.price)}</p>
+              {hasPromotion ? (
+                <>
+                  <p className="text-base text-ink-700 line-through">{formatPrice(product.originalPrice)}</p>
+                  <span className="rounded-md bg-plum-600 px-2 py-0.5 text-xs font-semibold text-white">{product.promotionLabel || `Save ${formatPrice(product.originalPrice! - product.price)}`}</span>
+                </>
+              ) : null}
             </div>
+            <p className="mt-1 text-xs text-ink-700">Delivery fee, if any, is shown before you pay.</p>
 
-            <div className="border-t border-slate-200/70 p-5 sm:p-6 lg:border-l lg:border-t-0 lg:p-8">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                  Product detail
-                </span>
-                {category ? (
-                  <span className="inline-flex items-center rounded-full border border-blue-100 bg-white px-3 py-1 text-xs font-semibold text-ink-800">
-                    {categoryLabel}
-                  </span>
-                ) : null}
-                {product.isFeatured ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Featured
-                  </span>
-                ) : null}
-                {product.isPrescription ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Prescription
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="mt-4 border-b border-slate-200/70 pb-5">
-                <h1 className="break-words text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
-                  {product.name}
-                </h1>
-                <p className="mt-3 max-w-3xl text-sm leading-7 text-ink-900/70">
-                  {product.description || "This product page is built for a premium shopping experience with clear information and a smooth purchase path."}
-                </p>
-              </div>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <div className="flex items-center gap-2 text-blue-600">
-                    <Package2 className="h-4 w-4" />
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Pack size</p>
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-ink-950">{product.packSize || "Not specified"}</p>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <div className="flex items-center gap-2 text-blue-600">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Availability</p>
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-ink-950">{statusLabel}</p>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <div className="flex items-center gap-2 text-blue-600">
-                    <ShieldCheck className="h-4 w-4" />
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Source</p>
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-ink-950">WeCure Pharmacy</p>
+            {product.isPrescription ? (
+              <div className="mt-5 flex gap-3 rounded-2xl border border-plum-200 bg-plum-50 p-4">
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" aria-hidden="true" />
+                <div className="text-sm leading-6 text-ink-900">
+                  <p className="font-semibold text-plum-700">Prescription required</p>
+                  <p>Add it to your bag and attach a photo of your valid prescription at checkout. A pharmacist reviews it before your order is dispensed. <Link href="/prescription" className="font-semibold text-plum-700 underline">Upload now</Link></p>
                 </div>
               </div>
+            ) : null}
 
-              <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
-                <div className="rounded-2xl bg-slate-50 px-4 py-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-700">
-                    Price
-                  </p>
-                  {hasPromotion ? <p className="mt-1 text-sm font-medium text-ink-900/45 line-through">ZMW {Number(product.originalPrice).toFixed(2)}</p> : null}
-                  <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-950">ZMW {price}</p>
-                  {hasPromotion ? <p className="mt-1 text-xs font-semibold text-emerald-700">{product.promotionLabel || `You save ZMW ${(product.originalPrice! - product.price).toFixed(2)}`}</p> : null}
-                </div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700">
-                  <CheckCircle2 className="h-4 w-4" />
-                  {statusLabel}
-                </div>
-              </div>
+            <ProductPurchasePanel product={product} />
 
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <AddToCartButton
-                  product={product}
-                  ariaLabel={`Add ${product.name} to your bag`}
-                  className="h-14 w-full rounded-full text-base shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
-                />
-                <Link
-                  href="/bag"
-                  aria-label="View your shopping bag"
-                  className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border border-brand-200 bg-white px-5 text-base font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
-                >
-                  View bag
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
+            <ul className="mt-6 divide-y divide-sand-200 rounded-2xl border border-sand-200 text-sm">
+              <li className="flex items-start gap-3 p-4"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span><span className="font-semibold">Genuine product.</span> Supplied and dispensed by WeCure Pharmacy.</span></li>
+              <li className="flex items-start gap-3 p-4"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span><span className="font-semibold">Delivery or pickup.</span> Delivery across Lusaka, or collect from a WeCure branch.</span></li>
+              <li className="flex items-start gap-3 p-4"><Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /><span className="min-w-0"><span className="font-semibold">Secure payment.</span> {site.cardPayments ? "Mobile money or card." : "Pay with mobile money."}<PaymentBadges size="xs" className="mt-2" /></span></li>
+            </ul>
           </div>
-        </section>
+        </div>
+
+        <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_20rem] lg:gap-12">
+          <section aria-labelledby="product-details">
+            <h2 id="product-details" className="text-lg font-semibold">Product details</h2>
+            <div className="mt-3 whitespace-pre-line text-[15px] leading-7 text-ink-900">
+              {product.description || "Ask our pharmacists for full product information, dosage guidance and suitability."}
+            </div>
+            <div className="mt-6 rounded-2xl bg-sand-50 p-4 text-sm leading-6 text-ink-800">
+              <p className="font-semibold text-ink-950">Use medicines safely</p>
+              <p className="mt-1">Always read the label and patient leaflet. Do not exceed the stated dose. If symptoms persist, or if you are pregnant, breastfeeding, or taking other medicines, speak to a pharmacist or doctor before use.</p>
+            </div>
+          </section>
+
+          <aside className="h-fit rounded-2xl border border-sand-200 p-5">
+            <p className="font-semibold">Questions about this product?</p>
+            <p className="mt-1 text-sm leading-6 text-ink-700">Our pharmacists can advise on dosage, side effects and alternatives.</p>
+            <div className="mt-4 grid gap-2">
+              <a href={`${site.whatsapp}?text=${encodeURIComponent(`Hi WeCure, I have a question about ${product.name}.`)}`} target="_blank" rel="noopener noreferrer" className="btn bg-emerald-600 text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Ask on WhatsApp</a>
+              <a href={`tel:${site.phone}`} className="btn-secondary"><Phone className="h-4 w-4" aria-hidden="true" /> {site.phoneDisplay}</a>
+            </div>
+          </aside>
+        </div>
+
+        {relatedProducts.length > 0 ? (
+          <section className="mt-14" aria-labelledby="related-products">
+            <div className="flex items-end justify-between gap-4">
+              <h2 id="related-products" className="text-xl font-semibold">More in {category?.name || "this category"}</h2>
+              {category ? <Link href={`/categories/${category.id}`} className="text-sm font-semibold text-brand-700 hover:underline">See all</Link> : null}
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {relatedProducts.map((item) => <ProductCard key={item.id} product={item} categoryName={category?.name} />)}
+            </div>
+          </section>
+        ) : null}
       </main>
       <SiteFooter />
     </div>

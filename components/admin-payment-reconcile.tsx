@@ -77,7 +77,7 @@ export function AdminPaymentReconcile() {
   }
 
   return (
-    <section className="rounded-[2rem] border border-ink-900/10 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm">
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-600">
         Admin payments
       </p>

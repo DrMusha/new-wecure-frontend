@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { getProductSuggestions, type ProductSuggestion } from "@/lib/backend";
 import { cn } from "@/lib/utils";
+import { ProductImage } from "@/components/product-image";
 
 type ProductSearchProps = {
   defaultValue?: string;
@@ -90,7 +91,7 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
   return (
     <form ref={rootRef} action="/products" onSubmit={submit} className={cn("relative", className)}>
       <label htmlFor={id} className="sr-only">Search medicines and products</label>
-      <div className={cn("flex items-center border border-ink-900/10 bg-white p-1.5 shadow-sm transition focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-100", prominent ? "rounded-full px-2 py-2 shadow-[0_18px_45px_-30px_rgba(15,23,42,0.45)]" : "rounded-2xl")}>
+      <div className={cn("flex items-center border transition focus-within:border-brand-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-100", compact ? "h-11 rounded-full border-sand-200 bg-sand-50 px-1.5" : "rounded-full border-sand-300 bg-white p-1.5 shadow-sm", prominent && "p-2 shadow-[0_18px_45px_-30px_rgba(15,23,42,0.45)]")}>
         <Search className={cn("ml-2 shrink-0 text-brand-600", prominent ? "h-5 w-5 sm:ml-3" : "h-4 w-4")} aria-hidden="true" />
         <input
           id={id}
@@ -105,25 +106,28 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
           aria-controls={listboxId}
           aria-autocomplete="list"
           aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
-          placeholder="Search medicines"
+          placeholder={compact ? "Search medicines, brands, health needs" : "Search for medicines, vitamins, baby care…"}
           autoComplete="off"
-          className={compact ? "min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-ink-900/40" : prominent ? "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/40 sm:px-4 sm:text-lg" : "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/40"}
+          className={compact ? "min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden" : prominent ? "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/45 sm:px-4 sm:text-lg [&::-webkit-search-cancel-button]:hidden" : "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-ink-900/45 [&::-webkit-search-cancel-button]:hidden"}
         />
         {query ? (
           <button type="button" onClick={() => { setQuery(""); setIsOpen(false); }} className="rounded-full p-1 text-ink-900/45 hover:bg-sand-100" aria-label="Clear search">
             <X className="h-4 w-4" />
           </button>
         ) : null}
-        {!compact ? <button type="submit" className={cn("bg-brand-600 text-sm font-semibold text-white transition hover:bg-brand-700", prominent ? "rounded-full px-5 py-2.5" : "rounded-xl px-4 py-2")}>Search</button> : null}
+        {!compact ? <button type="submit" className={cn("rounded-full bg-brand-600 text-sm font-semibold text-white transition hover:bg-brand-700", prominent ? "px-6 py-3" : "px-5 py-2.5")}>Search</button> : null}
       </div>
       {isOpen && query.trim().length >= MIN_SEARCH_LENGTH ? (
         <div id={listboxId} role="listbox" aria-label="Product suggestions" className="absolute z-[60] mt-2 max-h-80 w-full overflow-y-auto rounded-2xl border border-ink-900/10 bg-white p-1.5 shadow-xl">
           {loading ? <p className="px-3 py-3 text-sm text-ink-900/55">Finding products…</p> : null}
           {!loading && suggestions.length === 0 ? <p className="px-3 py-3 text-sm text-ink-900/55">No matches yet. Search the full catalog instead.</p> : null}
           {!loading && suggestions.map((product, index) => (
-            <Link key={product.id} id={`${listboxId}-${index}`} role="option" aria-selected={activeIndex === index} href={`/products/${product.id}`} onClick={() => setIsOpen(false)} className={cn("flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink-900 hover:bg-brand-50 hover:text-brand-700", activeIndex === index && "bg-brand-50 text-brand-700")}>
-              <span className="truncate">{product.name}</span>
-              <span className="shrink-0 text-xs text-ink-900/50">View product</span>
+            <Link key={product.id} id={`${listboxId}-${index}`} role="option" aria-selected={activeIndex === index} href={`/products/${product.id}`} onClick={() => setIsOpen(false)} className={cn("flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-ink-900 hover:bg-brand-50 hover:text-brand-700", activeIndex === index && "bg-brand-50 text-brand-700")}>
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-sand-50"><ProductImage src={product.images?.[0]} alt="" fill sizes="36px" className="object-cover" /></span>
+                <span className="truncate">{product.name}</span>
+              </span>
+              <span className="shrink-0 text-xs text-ink-900/50">View</span>
             </Link>
           ))}
           {!loading && query.trim() ? <button type="submit" className="w-full rounded-xl px-3 py-3 text-left text-sm font-semibold text-brand-700 hover:bg-brand-50">See all results for “{query.trim()}”</button> : null}

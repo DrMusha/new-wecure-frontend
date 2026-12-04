@@ -1,3 +1,5 @@
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+
 type AuthMessageProps = {
   tone?: "success" | "error" | "neutral";
   children: string;
@@ -5,14 +7,16 @@ type AuthMessageProps = {
 
 export function AuthMessage({ tone = "neutral", children }: AuthMessageProps) {
   const classes = {
-    success: "border-brand-200 bg-brand-50 text-brand-700",
-    error: "border-coral-200 bg-coral-50 text-coral-300",
-    neutral: "border-ink-900/10 bg-sand-50 text-ink-800",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    error: "border-red-200 bg-red-50 text-red-700",
+    neutral: "border-sand-200 bg-sand-50 text-ink-800",
   }[tone];
+  const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? AlertCircle : Info;
 
   return (
-    <div className={`rounded-2xl border px-4 py-3 text-sm ${classes}`}>
-      {children}
+    <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${classes}`}>
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
     </div>
   );
 }

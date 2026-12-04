@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CreditCard, LoaderCircle, ShieldCheck, Smartphone, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CreditCard, LoaderCircle, Lock, RefreshCw, Smartphone, TriangleAlert } from "lucide-react";
+import { formatPrice, site } from "@/lib/site";
 import { AuthMessage } from "@/components/auth-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,9 +62,9 @@ const emptyForm = (): PaymentForm => ({
 });
 
 const supportedNetworks: NetworkBadge[] = [
-  { name: "MTN", className: "bg-yellow-300 text-black", iconClassName: "bg-black/10 text-black" },
-  { name: "Airtel", className: "bg-red-600 text-white", iconClassName: "bg-white/15 text-white" },
-  { name: "Zamtel", className: "bg-green-600 text-white", iconClassName: "bg-white/15 text-white" },
+  { name: "MTN", className: "bg-[#ffcb05] text-black", iconClassName: "" },
+  { name: "Airtel", className: "bg-[#e40000] text-white", iconClassName: "" },
+  { name: "Zamtel", className: "bg-[#0f9d58] text-white", iconClassName: "" },
 ];
 
 type PaymentMethod = "mobile_money" | "card";
@@ -197,7 +198,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
         activePaymentID.current = null;
         trackPayment(pendingPayment);
       }
-      setMessage("Payment status refreshed.");
+      setMessage(pendingPayment ? "Still waiting for approval on your phone." : "Payment status is up to date.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not refresh payments.");
     } finally {
@@ -254,7 +255,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
       trackPayment(payment);
     } catch (err) {
       setPending(false);
-      setError(err instanceof Error ? err.message : "Payment initiation failed.");
+      setError(err instanceof Error ? err.message : "We couldn't start the payment. Please check your number and try again.");
     }
   }
 
@@ -272,85 +273,113 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
     return <SectionMessage title="Loading payment details" description="Fetching your current payment status and delivery details." />;
   }
 
+  const payLabel = `Pay ${formatPrice(amount)}`;
+  const prefilled = Boolean(form.firstName && form.email);
+
   return (
-    <section className="rounded-[1.5rem] border border-brand-100 bg-[radial-gradient(circle_at_top_right,rgba(191,219,254,0.65),transparent_32%),linear-gradient(180deg,#ffffff_0%,#f8fbff_100%)] p-5 pb-28 shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-[2rem] sm:p-6 sm:pb-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <section aria-labelledby="payment-heading" className="card p-4 pb-6 sm:p-6">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Secure payment
-          </div>
-          <h2 className="mt-4 text-2xl font-semibold text-ink-950">Choose how to pay</h2>
-          <p className="mt-2 text-sm leading-6 text-ink-900/60">
-            Pay by mobile money or continue to Lipila’s secure hosted card checkout. WeCure never receives your card details.
-          </p>
+          <h2 id="payment-heading" className="text-lg font-semibold text-ink-950">{isSuccessful ? "Payment complete" : "How would you like to pay?"}</h2>
+          {!isSuccessful ? <p className="mt-1 text-sm text-ink-700">Payments are processed by Lipila. WeCure never sees your PIN or card details.</p> : null}
         </div>
-        <Button type="button" variant="secondary" onClick={refreshPayments} disabled={refreshing || pending} className="h-10 self-start rounded-full px-4">
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </Button>
+        {isProcessing ? (
+          <button type="button" onClick={refreshPayments} disabled={refreshing} className="btn-secondary h-9 shrink-0 px-3 text-xs">
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" /> {refreshing ? "Checking…" : "Check status"}
+          </button>
+        ) : null}
       </div>
 
-      <PaymentStatusWidget payment={latestPayment} pending={pending} />
-      {!isSuccessful && !hasStartedPayment ? (
-        <ol className="mt-5 grid gap-2 rounded-[1.25rem] border border-sand-200 bg-white/80 p-4 text-sm text-ink-900/70 sm:grid-cols-3">
-          <li><span className="mr-2 font-semibold text-brand-700">1.</span>Choose a payment method</li>
-          <li><span className="mr-2 font-semibold text-brand-700">2.</span>Approve the provider request</li>
-          <li><span className="mr-2 font-semibold text-brand-700">3.</span>We confirm the result here</li>
-        </ol>
-      ) : null}
+      <PaymentStatusWidget payment={latestPayment} pending={pending} amount={amount} />
       {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
-      {message && !error ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
+      {message && !error && !isProcessing && !isSuccessful ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
 
       {!isSuccessful ? (
-        <form id="payment-form" className="mt-6 grid gap-4" onSubmit={handleSubmit}>
-          {!hasStartedPayment ? <>
-            <fieldset className={`grid gap-2 ${cardPaymentsEnabled ? "sm:grid-cols-2" : ""}`}>
-              <legend className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Payment method</legend>
-              <button type="button" onClick={() => setPaymentMethod("mobile_money")} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${paymentMethod === "mobile_money" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`} aria-pressed={paymentMethod === "mobile_money"}>
-                <Smartphone className="h-5 w-5 text-brand-700" aria-hidden="true" /><span><span className="block font-semibold">Mobile money</span><span className="block text-xs text-ink-900/60">Approve a prompt on your phone</span></span>
-              </button>
-              {cardPaymentsEnabled ? <button type="button" onClick={() => setPaymentMethod("card")} className={`flex items-center gap-3 rounded-2xl border p-4 text-left ${paymentMethod === "card" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`} aria-pressed={paymentMethod === "card"}>
-                <CreditCard className="h-5 w-5 text-brand-700" aria-hidden="true" /><span><span className="block font-semibold">Card</span><span className="block text-xs text-ink-900/60">Enter card details securely with Lipila</span></span>
-              </button> : null}
+        <form id="payment-form" className="mt-5 grid gap-5" onSubmit={handleSubmit}>
+          {!hasStartedPayment ? (
+            <fieldset className={`grid gap-3 ${cardPaymentsEnabled ? "sm:grid-cols-2" : ""}`}>
+              <legend className="sr-only">Payment method</legend>
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 transition ${paymentMethod === "mobile_money" ? "border-brand-600 bg-brand-50" : "border-sand-200 hover:border-sand-300"}`}>
+                <input type="radio" name="payment-method" className="sr-only" checked={paymentMethod === "mobile_money"} onChange={() => setPaymentMethod("mobile_money")} />
+                <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block font-semibold text-ink-950">Mobile money</span>
+                  <span className="block text-sm text-ink-700">Approve a prompt on your phone</span>
+                  <NetworkBadges />
+                </span>
+              </label>
+              {cardPaymentsEnabled ? (
+                <label className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 transition ${paymentMethod === "card" ? "border-brand-600 bg-brand-50" : "border-sand-200 hover:border-sand-300"}`}>
+                  <input type="radio" name="payment-method" className="sr-only" checked={paymentMethod === "card"} onChange={() => setPaymentMethod("card")} />
+                  <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+                  <span>
+                    <span className="block font-semibold text-ink-950">Debit or credit card</span>
+                    <span className="block text-sm text-ink-700">Visa or Mastercard on Lipila&apos;s secure page</span>
+                  </span>
+                </label>
+              ) : null}
             </fieldset>
-            {paymentMethod === "mobile_money" ? <><p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Supported networks</p><NetworkBadges /></> : null}
-          </> : null}
+          ) : null}
 
-          {paymentMethod === "mobile_money" ? <div className="space-y-2">
-            <label className="text-sm font-semibold text-ink-900">Mobile money number</label>
-            <Input
-              value={form.accountNumber}
-              onChange={(e) => setForm((prev) => ({ ...prev, accountNumber: e.target.value, phoneNumber: e.target.value }))}
-              placeholder="0977 000 000"
-              inputMode="tel"
-              autoComplete="tel"
-              disabled={isProcessing}
-              required
-              className="h-14 rounded-2xl border-sand-200 bg-sand-50 text-base shadow-inner shadow-slate-200/30 focus:bg-white"
-            />
-          </div> : <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Mobile number</span><Input value={form.phoneNumber} onChange={(e) => setForm((prev) => ({ ...prev, phoneNumber: e.target.value }))} placeholder="0977 000 000" inputMode="tel" autoComplete="tel" disabled={isProcessing} required className="h-12 border-sand-200 bg-white" /><span className="text-xs font-normal text-ink-900/55">Used only to identify this payment. Your card details are entered on Lipila’s secure page.</span></label>}
+          {paymentMethod === "mobile_money" ? (
+            <div>
+              <label htmlFor="momo-number" className="field-label">Mobile money number</label>
+              <Input
+                id="momo-number"
+                value={form.accountNumber}
+                onChange={(e) => setForm((prev) => ({ ...prev, accountNumber: e.target.value, phoneNumber: e.target.value }))}
+                placeholder="0977 000 000"
+                inputMode="tel"
+                autoComplete="tel"
+                disabled={isProcessing}
+                required
+                className="text-lg tracking-wide sm:text-lg"
+              />
+              <p className="mt-1.5 text-xs text-ink-700">MTN, Airtel or Zamtel number registered for mobile money.</p>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="card-phone" className="field-label">Mobile number</label>
+              <Input id="card-phone" value={form.phoneNumber} onChange={(e) => setForm((prev) => ({ ...prev, phoneNumber: e.target.value }))} placeholder="0977 000 000" inputMode="tel" autoComplete="tel" disabled={isProcessing} required />
+              <p className="mt-1.5 text-xs text-ink-700">Used only to identify this payment. You&apos;ll enter card details on Lipila&apos;s secure page.</p>
+            </div>
+          )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>First name</span><Input value={form.firstName} onChange={(e) => setForm((prev) => ({ ...prev, firstName: e.target.value }))} placeholder="First name" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
-            <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Last name</span><Input value={form.lastName} onChange={(e) => setForm((prev) => ({ ...prev, lastName: e.target.value }))} placeholder="Last name" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
-          </div>
-          <label className="grid gap-2 text-sm font-semibold text-ink-900"><span>Email address</span><Input value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} type="email" placeholder="you@example.com" disabled={isProcessing} className="h-12 border-sand-200 bg-white" /></label>
-          <p className="text-xs leading-5 text-ink-900/55">{paymentMethod === "card" ? "After you continue, you will be redirected to Lipila to enter and authorise your card details." : "A mobile-money prompt should appear after you send the request. If it does not, check the number and try again."}</p>
-          <Button type="submit" disabled={isProcessing} className="hidden h-14 rounded-full text-base sm:inline-flex">
-            {isProcessing ? "Awaiting confirmation..." : paymentMethod === "card" ? "Continue to secure card checkout" : "Send payment request"}
+          <details className="group rounded-xl border border-sand-200" open={!prefilled}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="font-medium text-ink-950">Payer details</span>
+                {prefilled ? <span className="block truncate text-ink-700">{form.firstName} {form.lastName} · {form.email}</span> : null}
+              </span>
+              <span className="text-xs font-semibold text-brand-700 group-open:hidden">Edit</span>
+            </summary>
+            <div className="grid gap-4 border-t border-sand-200 p-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label htmlFor="payer-first" className="field-label">First name</label><Input id="payer-first" value={form.firstName} onChange={(e) => setForm((prev) => ({ ...prev, firstName: e.target.value }))} autoComplete="given-name" disabled={isProcessing} /></div>
+                <div><label htmlFor="payer-last" className="field-label">Last name</label><Input id="payer-last" value={form.lastName} onChange={(e) => setForm((prev) => ({ ...prev, lastName: e.target.value }))} autoComplete="family-name" disabled={isProcessing} /></div>
+              </div>
+              <div><label htmlFor="payer-email" className="field-label">Email for your receipt</label><Input id="payer-email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} type="email" autoComplete="email" disabled={isProcessing} /></div>
+            </div>
+          </details>
+
+          <Button type="submit" disabled={isProcessing} className="hidden h-12 text-base md:inline-flex">
+            {isProcessing ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Waiting for approval…</> : paymentMethod === "card" ? <>Continue to card payment <Lock className="h-4 w-4" aria-hidden="true" /></> : <>{payLabel} <Lock className="h-4 w-4" aria-hidden="true" /></>}
           </Button>
+          <p className="text-center text-xs leading-5 text-ink-700">
+            {paymentMethod === "card" ? "You'll be taken to Lipila to enter and approve your card details, then brought back here." : "You'll get a prompt on your phone. Enter your mobile money PIN to approve."}
+          </p>
         </form>
       ) : null}
 
       {!isSuccessful ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-sand-200 bg-white/95 px-4 py-3 shadow-[0_-18px_50px_-34px_rgba(15,23,42,0.65)] backdrop-blur md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-sand-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-md items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-ink-900/55">Total</p>
-              <p className="truncate text-lg font-semibold text-ink-950">ZMW {Number(amount || 0).toFixed(2)}</p>
+              <p className="text-xs text-ink-700">Total to pay</p>
+              <p className="truncate text-lg font-semibold text-ink-950">{formatPrice(amount)}</p>
             </div>
-            <Button type="submit" form="payment-form" disabled={isProcessing} className="h-12 shrink-0 rounded-full px-5">
-              {isProcessing ? "Waiting" : paymentMethod === "card" ? "Continue" : "Pay now"}
+            <Button type="submit" form="payment-form" disabled={isProcessing} className="h-12 shrink-0 px-6">
+              {isProcessing ? "Waiting…" : paymentMethod === "card" ? "Continue" : "Pay now"}
             </Button>
           </div>
         </div>
@@ -361,34 +390,27 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
 
 function NetworkBadges() {
   return (
-    <div className="grid grid-cols-3 gap-2.5">
+    <span className="mt-2 flex flex-wrap gap-1.5" aria-label="Supported networks: MTN, Airtel, Zamtel">
       {supportedNetworks.map((network) => (
-        <div key={network.name} className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-center text-xs font-black uppercase shadow-sm ${network.className}`}>
-          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${network.iconClassName}`}>
-            <Smartphone className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="leading-tight">{network.name}</span>
-        </div>
+        <span key={network.name} className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${network.className}`}>{network.name}</span>
       ))}
-    </div>
+    </span>
   );
 }
 
-function PaymentStatusWidget({ payment, pending }: { payment: Payment | null; pending: boolean }) {
+function PaymentStatusWidget({ payment, pending, amount }: { payment: Payment | null; pending: boolean; amount?: number }) {
   const status = payment?.status || (pending ? "initiated" : "not_started");
 
   if (status === "successful") {
     return (
-      <div className="mt-6 rounded-[1.5rem] border border-emerald-100 bg-emerald-50 px-5 py-6 text-center text-emerald-800 shadow-sm" role="status">
-        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white text-emerald-600 shadow-[0_18px_40px_-24px_rgba(5,150,105,0.8)]">
-          <CheckCircle2 className="h-12 w-12" aria-hidden="true" />
-        </span>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Payment status</p>
-        <h3 className="mt-2 text-3xl font-semibold text-emerald-950">Successful</h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-emerald-700">Your payment has been confirmed and the order is now being processed.</p>
-        <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
-          <a href="/orders" className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">View my orders</a>
-          <a href="/products" className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Continue shopping</a>
+      <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-8 text-center" role="status">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white"><CheckCircle2 className="h-9 w-9" aria-hidden="true" /></span>
+        <h3 className="mt-4 text-2xl font-semibold text-emerald-950">Thank you! Payment received.</h3>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-emerald-800">Your order is confirmed and our pharmacists are preparing it. We&apos;ll keep you updated by email and phone.</p>
+        {payment?.referenceId ? <p className="mt-2 text-xs text-emerald-800">Payment reference: <span className="font-semibold">{payment.referenceId}</span></p> : null}
+        <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+          <a href="/orders" className="btn bg-emerald-700 text-white hover:bg-emerald-800">Track my order</a>
+          <a href="/products" className="btn border border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100">Continue shopping</a>
         </div>
       </div>
     );
@@ -396,41 +418,39 @@ function PaymentStatusWidget({ payment, pending }: { payment: Payment | null; pe
 
   if (status === "failed") {
     return (
-      <div className="mt-6 rounded-[1.5rem] border border-rose-100 bg-rose-50 px-5 py-6 text-center text-rose-800 shadow-sm" role="status">
-        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white text-rose-600 shadow-[0_18px_40px_-24px_rgba(225,29,72,0.8)]">
-          <TriangleAlert className="h-11 w-11" aria-hidden="true" />
-        </span>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-rose-700">Payment status</p>
-        <h3 className="mt-2 text-3xl font-semibold text-rose-950">Failed</h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-rose-700">Check the number and your available balance, then send a new payment request when you are ready.</p>
+      <div className="mt-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4" role="alert">
+        <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-700" aria-hidden="true" />
+        <div className="text-sm leading-6 text-red-900">
+          <p className="font-semibold">Your last payment didn&apos;t go through.</p>
+          <p>Check the number and your balance, then try again below. If money left your account or it keeps failing, call us on {site.phoneDisplay} with your order number.</p>
+        </div>
       </div>
     );
   }
 
   if (status === "initiated" || status === "pending") {
     return (
-      <div className="mt-6 rounded-[1.5rem] border border-amber-100 bg-amber-50 px-5 py-6 text-center text-amber-800 shadow-sm" role="status">
-        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white text-amber-600 shadow-[0_18px_40px_-24px_rgba(217,119,6,0.8)]">
-          <LoaderCircle className="h-12 w-12 animate-spin" aria-hidden="true" />
-        </span>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">Payment status</p>
-        <h3 className="mt-2 text-3xl font-semibold text-amber-950">Pending</h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-amber-700">Awaiting final confirmation. Approve the mobile money prompt if it appears.</p>
-        {payment?.referenceId ? <p className="mt-3 text-xs font-semibold text-amber-800">Reference: {payment.referenceId}</p> : null}
+      <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5" role="status" aria-live="polite">
+        <div className="flex items-start gap-4">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-amber-600 shadow-sm">
+            <Smartphone className="h-6 w-6" aria-hidden="true" />
+            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-amber-500" aria-hidden="true" />
+          </span>
+          <div className="text-sm leading-6 text-amber-950">
+            <p className="text-base font-semibold">Check your phone to approve {amount ? formatPrice(amount) : "the payment"}</p>
+            <ol className="mt-1 list-decimal pl-5 text-amber-900">
+              <li>Look for the mobile money prompt on your phone.</li>
+              <li>Enter your PIN to approve the payment.</li>
+              <li>Keep this page open. It updates automatically.</li>
+            </ol>
+            {payment?.referenceId ? <p className="mt-2 text-xs">Reference: <span className="font-semibold">{payment.referenceId}</span></p> : null}
+          </div>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="mt-6 rounded-[1.5rem] border border-brand-100 bg-brand-50 px-5 py-6 text-center text-brand-800 shadow-sm" role="status">
-      <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white text-brand-600 shadow-[0_18px_40px_-24px_rgba(37,99,235,0.7)]">
-        <ShieldCheck className="h-11 w-11" aria-hidden="true" />
-      </span>
-      <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Payment status</p>
-      <h3 className="mt-2 text-3xl font-semibold text-ink-950">Ready</h3>
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-brand-700">Enter your mobile money number to start the payment request.</p>
-    </div>
-  );
+  return null;
 }
 
 function splitName(name: string) {

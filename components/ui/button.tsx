@@ -8,11 +8,11 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = "primary", className, children, ...props }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60";
   const styles = {
-    primary: "bg-blue-400 text-white hover:bg-blue-500",
-    secondary: "border border-gray-200 bg-white text-gray-900 hover:border-blue-300 hover:text-blue-600",
-    ghost: "bg-transparent text-gray-900 hover:bg-gray-100",
+    primary: "bg-brand-600 text-white shadow-sm hover:bg-brand-700",
+    secondary: "border border-sand-300 bg-white text-ink-950 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700",
+    ghost: "bg-transparent text-ink-800 hover:bg-sand-100",
   }[variant];
 
   return (

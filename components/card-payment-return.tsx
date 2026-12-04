@@ -31,7 +31,7 @@ export function CardPaymentReturn() {
   const status = payment?.status;
   const success = status === "successful";
   const failed = status === "failed";
-  return <section className="mx-auto max-w-xl rounded-[2rem] border border-sand-200 bg-white p-6 text-center shadow-sm sm:p-8" aria-live="polite">
+  return <section className="mx-auto max-w-xl rounded-2xl border border-sand-200 bg-white p-6 text-center shadow-sm sm:p-8" aria-live="polite">
     {success ? <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" aria-hidden="true" /> : failed || error ? <TriangleAlert className="mx-auto h-14 w-14 text-rose-600" aria-hidden="true" /> : <LoaderCircle className="mx-auto h-14 w-14 animate-spin text-brand-600" aria-hidden="true" />}
     <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-900/55">Card payment</p>
     <h1 className="mt-2 text-3xl font-semibold text-ink-950">{success ? "Payment confirmed" : failed ? "Payment failed" : error ? "Check payment status" : "Confirming your payment"}</h1>

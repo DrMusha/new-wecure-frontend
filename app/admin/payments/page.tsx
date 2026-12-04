@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function AdminPaymentsPage() {
   return (
-    <div className="min-h-screen bg-mesh-radial text-ink-950">
+    <div className="min-h-screen bg-sand-50/60 text-ink-950">
       <SiteHeader />
       <main id="content" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <SectionHeading

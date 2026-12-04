@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -25,7 +24,10 @@ import {
 } from "@/lib/backend";
 import { getAuthToken, getAuthUser } from "@/lib/session";
 import { clearCheckoutResume, getCheckoutResume, resumeCheckoutStep, saveCheckoutResume } from "@/lib/checkout-resume";
-import { ArrowRight, CreditCard, LocateFixed, MapPin, Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FileText, LocateFixed, Lock, MessageCircle, Minus, Phone, Plus, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { ProductImage } from "@/components/product-image";
+import { PaymentBadges } from "@/components/payment-badges";
+import { formatPrice, site } from "@/lib/site";
 
 type DeliveryState = {
   address: string;
@@ -53,6 +55,7 @@ export function BagClient() {
   const [token, setToken] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<DeliveryState>(emptyDelivery);
   const [prescription, setPrescription] = useState("");
+  const [prescriptionId, setPrescriptionId] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<"delivery" | "pickup">("delivery");
   const [branchId, setBranchId] = useState("avondale");
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
@@ -62,6 +65,7 @@ export function BagClient() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<ActiveCheckoutStep>("bag");
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
     setCart(getCart());
@@ -77,16 +81,14 @@ export function BagClient() {
         setMessage("Your delivery details were restored. Please reconfirm delivery charges before payment.");
       }
     }
-    const uploadedPrescription = window.sessionStorage.getItem("wecurePrescriptionId");
-    if (uploadedPrescription && !checkoutResume?.prescription) {
-      setPrescription(uploadedPrescription);
-      setMessage("Your prescription is attached and will be reviewed before payment.");
+    const uploadedPrescription = new URLSearchParams(window.location.search).get("prescriptionId") || window.sessionStorage.getItem("wecurePrescriptionId");
+    if (uploadedPrescription) {
+      setPrescriptionId(uploadedPrescription);
+      // Older drafts stored the uploaded prescription id in the notes field.
+      if (checkoutResume?.prescription === uploadedPrescription) setPrescription("");
     }
 
-    const savedUser = getAuthUser();
-    if (savedUser?.email && checkoutResume?.activeStep !== "payment") {
-      setMessage(`Signed in as ${savedUser.email}`);
-    }
+    setUserEmail(getAuthUser()?.email ?? null);
   }, []);
 
   useEffect(() => {
@@ -171,8 +173,12 @@ export function BagClient() {
   }
 
   async function continueToPayment() {
-    if (!delivery.address.trim() || !delivery.city.trim() || !delivery.state.trim() || !delivery.country.trim() || !delivery.phoneNumber.trim()) {
-      setError("Complete your delivery address, city, province, country, and mobile number before continuing.");
+    if (!delivery.phoneNumber.trim()) {
+      setError("Enter a mobile number so we can contact you about your order.");
+      return;
+    }
+    if (deliveryMethod === "delivery" && (!delivery.address.trim() || !delivery.city.trim() || !delivery.state.trim() || !delivery.country.trim())) {
+      setError("Complete your delivery address, city and province before continuing.");
       return;
     }
     if (!token) {
@@ -180,7 +186,7 @@ export function BagClient() {
       return;
     }
     if (deliveryMethod === "delivery" && (delivery.latitude === undefined || delivery.longitude === undefined)) {
-      setError("Use the location button to confirm your delivery location before continuing.");
+      setError("Tap “Use my current location” so we can confirm your delivery area and fee.");
       return;
     }
     try {
@@ -196,7 +202,7 @@ export function BagClient() {
       });
       setQuote(nextQuote);
     } catch (quoteError) {
-      setError(quoteError instanceof Error ? quoteError.message : "Could not calculate delivery charges.");
+      setError(quoteError instanceof Error ? quoteError.message : "We couldn't calculate delivery for this address. Try again or choose branch pickup.");
       return;
     }
     setError(null);
@@ -217,169 +223,268 @@ export function BagClient() {
         return;
       }
 
-      await saveDeliveryDetails(token, delivery);
+      if (deliveryMethod === "delivery" || delivery.address.trim()) {
+        await saveDeliveryDetails(token, delivery);
+      }
       if (!quote) {
         throw new Error("Confirm your delivery quote before creating an order.");
       }
       const order = await createOrder(token, {
         items: cart.map((item) => ({ productId: item.id, quantity: item.quantity })),
-        prescription,
-        prescriptionId: prescription || undefined,
+        prescription: prescription.trim() || undefined,
+        prescriptionId: prescriptionId || undefined,
         deliveryQuoteId: quote.id,
       });
       clearCart();
       clearCheckoutResume();
+      window.sessionStorage.removeItem("wecurePrescriptionId");
       setCart([]);
       setMessage(`Order ${order.orderNumber || order.id} created successfully.`);
       router.push(`/checkout/${order.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed.");
+      setError(err instanceof Error ? err.message : "We couldn't place your order. Please try again.");
     } finally {
       setPending(false);
     }
   }
 
+  const deliveryFee = quote ? Number(quote.deliveryFee || 0) : null;
+  const grandTotal = quote ? Number(quote.totalAmount ?? total) : total;
+
+  if (cart.length === 0 && !pending) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center rounded-3xl border border-dashed border-sand-300 px-6 py-14 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-50 text-brand-700"><ShoppingBag className="h-7 w-7" aria-hidden="true" /></span>
+        <h2 className="mt-4 text-xl font-semibold text-ink-950">Your bag is empty</h2>
+        <p className="mt-2 text-sm leading-6 text-ink-700">{message || "Find your medicines and health essentials, then come back here to check out."}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/products" className="btn-primary">Start shopping</Link>
+          <Link href="/prescription" className="btn-secondary">Upload a prescription</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const primaryAction =
+    activeStep === "bag" ? (
+      <Button type="button" onClick={continueToDelivery} className="h-12 w-full text-base">
+        {token ? "Continue to delivery" : "Checkout"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    ) : activeStep === "delivery" ? (
+      <Button type="button" onClick={() => { void continueToPayment(); }} className="h-12 w-full text-base">
+        {token ? "Continue to review" : "Sign in to continue"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    ) : (
+      <Button type="button" onClick={handleCheckout} disabled={pending} className="h-12 w-full text-base">
+        {pending ? "Placing your order…" : quote?.paymentEligible === false ? "Send order for review" : "Place order & pay"}
+        {!pending ? <Lock className="h-4 w-4" aria-hidden="true" /> : null}
+      </Button>
+    );
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <CheckoutSteps current={activeStep} />
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+      <div className="min-w-0 space-y-5">
+        <CheckoutSteps current={activeStep} />
 
-      {activeStep === "bag" ? (
-      <section className="relative rounded-[2rem] border border-sand-200 bg-white p-4 shadow-sm sm:p-6">
-        <div className="pr-24 sm:pr-32">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Step 1 · Bag</p>
-            <h2 className="text-xl font-semibold text-ink-950 sm:text-2xl">Your bag</h2>
-            <p className="mt-1 text-sm text-ink-900/60">{itemCount} {itemCount === 1 ? "item" : "items"} ready for checkout</p>
+        {prescriptionId ? (
+          <div className="flex items-start gap-3 rounded-2xl border border-plum-200 bg-plum-50 p-4 text-sm text-ink-900">
+            <FileText className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" aria-hidden="true" />
+            <p><span className="font-semibold text-plum-700">Prescription attached.</span> A pharmacist will review it and confirm your order before it&apos;s dispensed.</p>
           </div>
-          <button type="button" onClick={() => { sync([]); clearCheckoutResume(); }} disabled={cart.length === 0} className="absolute right-4 top-4 inline-flex h-10 w-fit items-center justify-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 sm:right-6 sm:top-6">
-            Clear all
-          </button>
-        </div>
+        ) : null}
 
-        <div className="mt-5 space-y-4 sm:mt-6">
-          {prescription ? <div className="rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900"><ShieldCheck className="mr-2 inline h-4 w-4" />Prescription attached. A pharmacist must review it before payment.</div> : null}
-          {cart.length > 0 ? (
-            cart.map((item) => (
-              <article key={item.id} className="flex gap-3 rounded-[1.5rem] border border-sand-200 bg-sand-50/60 p-3 sm:gap-4 sm:p-4">
-                <Link href={`/products/${item.id}`} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white sm:h-24 sm:w-24" aria-label={`View ${item.name}`}>
-                  <Image src={item.images?.[0] || "/assets/product-placeholder.svg"} alt="" fill sizes="96px" className="object-cover" />
-                </Link>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link href={`/products/${item.id}`} className="line-clamp-2 text-sm font-semibold text-ink-950 transition hover:text-brand-700 sm:text-base">{item.name}</Link>
-                      <p className="mt-1 text-xs text-ink-900/55 sm:text-sm">ZMW {item.price.toFixed(2)}{item.packSize ? ` · ${item.packSize}` : ""}</p>
-                    </div>
-                    <p className="shrink-0 text-xs font-bold text-ink-950 sm:text-sm">ZMW {(item.price * item.quantity).toFixed(2)}</p>
-                  </div>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                    <div className="inline-flex items-center rounded-full border border-sand-200 bg-white p-1 shadow-sm" aria-label={`Quantity for ${item.name}`}>
-                      <button type="button" onClick={() => sync(updateCartItem(item.id, item.quantity - 1))} aria-label={`Remove one ${item.name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-900 transition hover:bg-sand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>
-                      <span className="min-w-8 text-center text-sm font-semibold text-ink-950" aria-live="polite">{item.quantity}</span>
-                      <button type="button" onClick={() => sync(updateCartItem(item.id, item.quantity + 1))} aria-label={`Add one ${item.name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-900 transition hover:bg-sand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>
-                    </div>
-                    <button type="button" onClick={() => sync(removeFromCart(item.id))} className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove</button>
-                  </div>
-                </div>
-              </article>
-            ))
-          ) : (
-            <div className="rounded-3xl border border-dashed border-ink-900/10 bg-sand-50 p-6 text-sm text-ink-900/65 sm:p-8">
-              <ShoppingBag className="h-6 w-6 text-brand-600" aria-hidden="true" />
-              <p className="mt-3">Your bag is empty. Find the medicines and essentials you need, then return here to check out.</p>
-              <Link href="/products" className="mt-4 inline-flex rounded-full bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">Browse products</Link>
+        {activeStep === "bag" ? (
+          <section aria-labelledby="bag-heading" className="card p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="bag-heading" className="text-lg font-semibold text-ink-950">Items in your bag <span className="font-normal text-ink-700">({itemCount})</span></h2>
+              <button type="button" onClick={() => { sync([]); clearCheckoutResume(); }} className="text-sm font-medium text-ink-700 hover:text-red-700">Remove all</button>
             </div>
-          )}
-        </div>
+            <ul className="mt-4 divide-y divide-sand-200">
+              {cart.map((item) => (
+                <li key={item.id} className="flex gap-3 py-4 first:pt-0 last:pb-0 sm:gap-4">
+                  <Link href={`/products/${item.id}`} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-sand-200 bg-sand-50 sm:h-24 sm:w-24" aria-label={`View ${item.name}`}>
+                    <ProductImage src={item.images?.[0]} alt="" fill sizes="96px" className="object-cover" />
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link href={`/products/${item.id}`} className="line-clamp-2 text-sm font-medium text-ink-950 hover:text-brand-700 sm:text-base">{item.name}</Link>
+                        <p className="mt-0.5 text-xs text-ink-700 sm:text-sm">{formatPrice(item.price)} each{item.packSize ? ` · ${item.packSize}` : ""}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-ink-950 sm:text-base">{formatPrice(item.price * item.quantity)}</p>
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                      <div className="inline-flex items-center rounded-full border border-sand-300" aria-label={`Quantity for ${item.name}`}>
+                        <button type="button" onClick={() => sync(updateCartItem(item.id, item.quantity - 1))} aria-label={item.quantity === 1 ? `Remove ${item.name}` : `Remove one ${item.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-900 hover:bg-sand-100">
+                          {item.quantity === 1 ? <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Minus className="h-3.5 w-3.5" aria-hidden="true" />}
+                        </button>
+                        <span className="min-w-7 text-center text-sm font-semibold tabular-nums" aria-live="polite">{item.quantity}</span>
+                        <button type="button" onClick={() => sync(updateCartItem(item.id, item.quantity + 1))} aria-label={`Add one ${item.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-900 hover:bg-sand-100">
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => sync(removeFromCart(item.id))} className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-ink-700 hover:bg-red-50 hover:text-red-700">
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {!prescriptionId ? (
+              <p className="mt-5 rounded-xl bg-sand-50 px-4 py-3 text-sm text-ink-800">
+                Ordering prescription medicine? <Link href="/prescription" className="font-semibold text-brand-700 underline">Upload your prescription</Link> so a pharmacist can approve it.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
-        <div className="mt-5 rounded-[1.5rem] bg-ink-950 p-5 text-white sm:mt-6 sm:p-6">
-          <div className="flex items-center justify-between gap-4 text-sm text-white/65"><span>Order subtotal</span><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span></div>
-          <div className="mt-2 flex flex-col items-start gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4"><p className="text-2xl font-semibold sm:text-3xl">ZMW {total.toFixed(2)}</p><p className="text-xs text-white/60">Delivery confirmed at checkout</p></div>
-        </div>
-        <Button className="mt-5 h-14 w-full rounded-full text-base shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 sm:mt-6" type="button" onClick={continueToDelivery} disabled={cart.length === 0}>
-          Continue to delivery <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-        </Button>
-      </section>
-      ) : null}
+        {activeStep === "delivery" ? (
+          <section aria-labelledby="delivery-heading" className="card p-4 sm:p-6">
+            <h2 id="delivery-heading" className="text-lg font-semibold text-ink-950">How would you like to get your order?</h2>
+            {userEmail ? <p className="mt-1 text-sm text-ink-700">Signed in as {userEmail}</p> : <p className="mt-1 text-sm text-ink-700">You&apos;ll sign in or create an account before paying, so your order is saved.</p>}
 
-      {activeStep === "delivery" ? (
-        <section className="rounded-[2rem] border border-sand-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><MapPin className="h-5 w-5" /></span>
-            <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Step 2 · Delivery</p><h2 className="mt-1 text-xl font-semibold text-ink-950 sm:text-2xl">Delivery details</h2><p className="mt-1 text-sm text-ink-900/60">We’ll save these for your next order.</p></div>
-          </div>
-          <div className="mt-5 grid gap-4">
-            <fieldset className="grid gap-2 text-sm font-medium text-ink-900">
-              <legend>Delivery method</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => { setDeliveryMethod("delivery"); setQuote(null); }} className={`rounded-2xl border px-4 py-3 text-left ${deliveryMethod === "delivery" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`}>Home delivery</button>
-                <button type="button" onClick={() => { setDeliveryMethod("pickup"); setQuote(null); }} className={`rounded-2xl border px-4 py-3 text-left ${deliveryMethod === "pickup" ? "border-brand-500 bg-brand-50" : "border-sand-200 bg-white"}`}>Branch collection - free</button>
+            <fieldset className="mt-5">
+              <legend className="sr-only">Delivery method</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([
+                  { value: "delivery", title: "Deliver to me", text: "Across Lusaka. Fee shown before you pay.", icon: Truck },
+                  { value: "pickup", title: "Collect from a branch", text: "Free. We'll message you when it's ready.", icon: Store },
+                ] as const).map((option) => {
+                  const Icon = option.icon;
+                  const selected = deliveryMethod === option.value;
+                  return (
+                    <label key={option.value} className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 transition ${selected ? "border-brand-600 bg-brand-50" : "border-sand-200 hover:border-sand-300"}`}>
+                      <input type="radio" name="delivery-method" value={option.value} checked={selected} onChange={() => { setDeliveryMethod(option.value); setQuote(null); }} className="sr-only" />
+                      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${selected ? "text-brand-700" : "text-ink-700"}`} aria-hidden="true" />
+                      <span>
+                        <span className="block font-semibold text-ink-950">{option.title}</span>
+                        <span className="mt-0.5 block text-sm text-ink-700">{option.text}</span>
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
-            {deliveryMethod === "pickup" ? (
-              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Collection branch</span><select value={branchId} onChange={(event) => { setBranchId(event.target.value); setQuote(null); }} className="h-11 rounded-xl border border-sand-200 bg-white px-3"><option value="avondale">Avondale Branch</option><option value="chalala">Chalala Branch</option><option value="cairo">Provident House, Cairo Road</option></select></label>
-            ) : null}
-            <div className="grid gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="delivery-address" className="text-sm font-medium text-ink-900">Delivery address</label>
-                <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-brand-200 bg-white px-3 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"><LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />{locationLoading ? "Finding location..." : "Use current location"}</button>
+
+            <div className="mt-6 grid gap-4">
+              {deliveryMethod === "pickup" ? (
+                <div>
+                  <label htmlFor="pickup-branch" className="field-label">Collection branch</label>
+                  <select id="pickup-branch" value={branchId} onChange={(event) => { setBranchId(event.target.value); setQuote(null); }} className="h-12 w-full rounded-xl border border-sand-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100 sm:text-sm">
+                    <option value="avondale">Avondale · Great East &amp; Acacia Roads</option>
+                    <option value="chalala">Chalala · Joe Chibangu Road</option>
+                    <option value="cairo">Cairo Road · Provident House</option>
+                  </select>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl border border-sand-200 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-950">Confirm your location</p>
+                        <p className="text-xs text-ink-700">We use it to work out your delivery fee and find you quickly.</p>
+                      </div>
+                      <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className={`btn h-10 px-4 ${delivery.latitude !== undefined ? "border border-emerald-200 bg-emerald-50 text-emerald-800" : "bg-brand-600 text-white hover:bg-brand-700"}`}>
+                        {delivery.latitude !== undefined ? <Check className="h-4 w-4" aria-hidden="true" /> : <LocateFixed className="h-4 w-4" aria-hidden="true" />}
+                        {locationLoading ? "Finding you…" : delivery.latitude !== undefined ? "Location confirmed" : "Use my current location"}
+                      </button>
+                    </div>
+                    {locationMessage ? <p className="mt-2 text-xs leading-5 text-ink-700" role="status">{locationMessage}</p> : null}
+                  </div>
+                  <div>
+                    <label htmlFor="delivery-address" className="field-label">Street address or landmark</label>
+                    <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="e.g. Plot 12, Great East Road, near Arcades" autoComplete="street-address" required />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="delivery-city" className="field-label">City or town</label>
+                      <Input id="delivery-city" value={delivery.city} onChange={(e) => setDelivery((prev) => ({ ...prev, city: e.target.value }))} placeholder="Lusaka" autoComplete="address-level2" required />
+                    </div>
+                    <div>
+                      <label htmlFor="delivery-province" className="field-label">Province</label>
+                      <Input id="delivery-province" value={delivery.state} onChange={(e) => setDelivery((prev) => ({ ...prev, state: e.target.value }))} placeholder="Lusaka" autoComplete="address-level1" required />
+                    </div>
+                  </div>
+                </>
+              )}
+              <div>
+                <label htmlFor="delivery-phone" className="field-label">Mobile number</label>
+                <Input id="delivery-phone" value={delivery.phoneNumber} onChange={(e) => setDelivery((prev) => ({ ...prev, phoneNumber: e.target.value }))} placeholder="0977 000 000" inputMode="tel" autoComplete="tel" required />
+                <p className="mt-1.5 text-xs text-ink-700">Our pharmacist or rider will call this number if needed.</p>
               </div>
-              <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="Street, area, or landmark" required />
-              {locationMessage ? <p className="text-xs leading-5 text-ink-900/60" role="status">{locationMessage}</p> : null}
+              <div>
+                <label htmlFor="order-notes" className="field-label">Notes for the pharmacist <span className="font-normal text-ink-700">(optional)</span></label>
+                <Textarea id="order-notes" value={prescription} onChange={(e) => setPrescription(e.target.value)} placeholder="Allergies, preferred brand, delivery instructions…" />
+              </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>City</span><Input value={delivery.city} onChange={(e) => setDelivery((prev) => ({ ...prev, city: e.target.value }))} placeholder="e.g. Lusaka" required /></label>
-              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Province</span><Input value={delivery.state} onChange={(e) => setDelivery((prev) => ({ ...prev, state: e.target.value }))} placeholder="Province" required /></label>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Country</span><Input value={delivery.country} onChange={(e) => setDelivery((prev) => ({ ...prev, country: e.target.value }))} placeholder="Country" required /></label>
-              <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Mobile number</span><Input value={delivery.phoneNumber} onChange={(e) => setDelivery((prev) => ({ ...prev, phoneNumber: e.target.value }))} placeholder="0977 000 000" inputMode="tel" required /></label>
-            </div>
-            <label className="grid gap-2 text-sm font-medium text-ink-900"><span>Prescription notes <span className="font-normal text-ink-900/50">(optional)</span></span><Textarea value={prescription} onChange={(e) => setPrescription(e.target.value)} placeholder="Add any instructions for the pharmacy" /></label>
-          </div>
-          {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Button type="button" variant="secondary" onClick={() => { setError(null); setActiveStep("bag"); }} className="h-12 rounded-full">Back to bag</Button>
-            <Button type="button" onClick={() => { void continueToPayment(); }} className="h-12 rounded-full">Confirm delivery and continue <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Button>
-          </div>
-        </section>
-      ) : null}
+            {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
+            <button type="button" onClick={() => { setError(null); setActiveStep("bag"); }} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to bag
+            </button>
+          </section>
+        ) : null}
 
-      {activeStep === "payment" ? (
-        <section className="relative overflow-hidden rounded-[2rem] border border-brand-100 bg-[radial-gradient(circle_at_top_right,rgba(191,219,254,0.7),transparent_36%),linear-gradient(135deg,#eff6ff_0%,#ffffff_75%)] p-5 shadow-[0_24px_70px_-48px_rgba(15,23,42,0.5)] sm:p-7">
-          <div className="relative flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm"><CreditCard className="h-5 w-5" aria-hidden="true" /></span>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Step 3 · Payment</p>
-              <h2 className="mt-1 text-xl font-semibold text-ink-950 sm:text-2xl">Ready to pay?</h2>
-              <p className="mt-2 text-sm leading-6 text-ink-900/65">Confirm your order, then continue to secure mobile-money payment.</p>
-            </div>
-          </div>
+        {activeStep === "payment" ? (
+          <section aria-labelledby="review-heading" className="card p-4 sm:p-6">
+            <h2 id="review-heading" className="text-lg font-semibold text-ink-950">Review and place your order</h2>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-xl bg-sand-50 p-4">
+                <dt className="flex items-center gap-2 font-semibold text-ink-950">{deliveryMethod === "pickup" ? <Store className="h-4 w-4" aria-hidden="true" /> : <Truck className="h-4 w-4" aria-hidden="true" />}{deliveryMethod === "pickup" ? "Branch collection" : "Delivery to"}</dt>
+                <dd className="mt-1 text-ink-800">{deliveryMethod === "pickup" ? ({ avondale: "Avondale branch", chalala: "Chalala branch", cairo: "Cairo Road, Provident House" } as Record<string, string>)[branchId] : [delivery.address, delivery.city].filter(Boolean).join(", ")}</dd>
+              </div>
+              <div className="rounded-xl bg-sand-50 p-4">
+                <dt className="flex items-center gap-2 font-semibold text-ink-950"><Phone className="h-4 w-4" aria-hidden="true" />Contact</dt>
+                <dd className="mt-1 text-ink-800">{delivery.phoneNumber}{userEmail ? <span className="block text-ink-700">{userEmail}</span> : null}</dd>
+              </div>
+            </dl>
+            {quote?.manualQuoteRequired || quote?.paymentEligible === false ? (
+              <div className="mt-4"><AuthMessage tone="neutral">{quote?.message || "A pharmacist will confirm your order and delivery fee before you pay. We'll contact you shortly."}</AuthMessage></div>
+            ) : (
+              <p className="mt-4 text-sm leading-6 text-ink-700">Next, you&apos;ll choose how to pay and approve the payment. Your order is confirmed as soon as payment succeeds.</p>
+            )}
+            {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
+            {message ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
+            <button type="button" onClick={() => { setError(null); setActiveStep("delivery"); }} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-950">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change delivery details
+            </button>
+          </section>
+        ) : null}
 
-          <div className="relative mt-6 rounded-[1.5rem] border border-white/90 bg-white/85 p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-4 text-sm text-ink-900/60"><span>Order summary</span><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span></div>
-            <div className="mt-3 space-y-1 text-sm text-ink-900/65"><div className="flex justify-between"><span>Products</span><span>ZMW {total.toFixed(2)}</span></div><div className="flex justify-between"><span>Delivery</span><span>ZMW {Number(quote?.deliveryFee || 0).toFixed(2)}</span></div></div>
-            <div className="mt-2 flex items-end justify-between gap-4"><p className="text-2xl font-bold tracking-tight text-ink-950">ZMW {Number(quote?.totalAmount ?? total).toFixed(2)}</p><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Delivery confirmed</span></div>
-            {quote?.manualQuoteRequired ? <p className="mt-3 text-sm leading-6 text-amber-800">{quote.message}</p> : null}
-          </div>
+        {activeStep === "bag" && error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
+      </div>
 
-          {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
-          {message ? <div className="mt-4"><AuthMessage tone="success">{message}</AuthMessage></div> : null}
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Button type="button" variant="secondary" onClick={() => { setError(null); setActiveStep("delivery"); }} className="h-14 rounded-full">Back to delivery</Button>
-            <Button className="h-14 rounded-full text-base shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200" type="button" onClick={handleCheckout} disabled={pending || cart.length === 0}>
-              {pending ? "Creating your order..." : quote?.paymentEligible ? "Continue to payment" : "Submit order for review"}
-              {!pending ? <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /> : null}
-            </Button>
-          </div>
-          <p className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-ink-900/60"><ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden="true" />Secure mobile-money checkout</p>
-          {!token ? (
-            <p className="mt-4 text-sm text-ink-900/60">
-              Sign in before continuing so your delivery and order history are saved securely.
-            </p>
+      <aside aria-label="Order summary" className="lg:sticky lg:top-36">
+        <div className="card p-5">
+          <h2 className="text-base font-semibold text-ink-950">Order summary</h2>
+          {activeStep !== "bag" ? (
+            <ul className="mt-4 space-y-3 border-b border-sand-200 pb-4">
+              {cart.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 text-sm">
+                  <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-sand-200 bg-sand-50">
+                    <ProductImage src={item.images?.[0]} alt="" fill sizes="40px" className="object-cover" />
+                    <span className="absolute -right-0 -top-0 rounded-bl-md bg-ink-950 px-1 text-[10px] font-semibold text-white">{item.quantity}</span>
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-ink-900">{item.name}</span>
+                  <span className="shrink-0 font-medium">{formatPrice(item.price * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
-        </section>
-      ) : null}
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between"><dt className="text-ink-700">Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</dt><dd className="font-medium">{formatPrice(total)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-700">{deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd className="font-medium">{deliveryFee === null ? <span className="text-ink-700">{deliveryMethod === "pickup" ? "Free" : "Next step"}</span> : deliveryFee === 0 ? "Free" : formatPrice(deliveryFee)}</dd></div>
+            <div className="flex items-baseline justify-between border-t border-sand-200 pt-3"><dt className="text-base font-semibold">Total</dt><dd className="text-xl font-semibold">{formatPrice(grandTotal)}</dd></div>
+          </dl>
+          <div className="mt-5">{primaryAction}</div>
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout. You approve every payment.</p>
+          <PaymentBadges size="xs" className="mt-3 justify-center" />
+        </div>
+        <div className="mt-3 flex items-center gap-3 rounded-2xl bg-sand-50 p-4 text-sm">
+          <MessageCircle className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+          <p className="text-ink-800">Questions? <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink-950 underline">Chat with a pharmacist</a> or call <a href={`tel:${site.phone}`} className="font-semibold text-ink-950">{site.phoneDisplay}</a>.</p>
+        </div>
+      </aside>
     </div>
   );
 }

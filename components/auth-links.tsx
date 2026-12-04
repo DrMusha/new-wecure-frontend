@@ -6,13 +6,17 @@ type AuthLinksProps = {
 };
 
 export function AuthLinks({ mode, nextPath }: AuthLinksProps) {
-  const registerHref = nextPath ? `/auth/register?next=${encodeURIComponent(nextPath)}` : "/auth/register";
+  const suffix = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
   return (
-    <div className="mt-6 flex flex-wrap gap-3 text-sm text-ink-900/60">
-      {mode !== "login" ? <Link className="hover:text-brand-600" href="/auth/login">Login</Link> : null}
-      {mode !== "register" ? <Link className="hover:text-brand-600" href={registerHref}>Register</Link> : null}
-      {mode !== "reset" ? <Link className="hover:text-brand-600" href="/auth/reset">Reset password</Link> : null}
-      {mode !== "verify" ? <Link className="hover:text-brand-600" href="/auth/new-verification">Verify email</Link> : null}
+    <div className="mt-8 border-t border-sand-200 pt-6 text-center text-sm text-ink-700">
+      {mode === "login" ? (
+        <p>New to WeCure? <Link className="font-semibold text-brand-700 hover:underline" href={`/auth/register${suffix}`}>Create a free account</Link></p>
+      ) : mode === "register" ? (
+        <p>Already have an account? <Link className="font-semibold text-brand-700 hover:underline" href={`/auth/login${suffix}`}>Sign in</Link></p>
+      ) : (
+        <p>Remembered it? <Link className="font-semibold text-brand-700 hover:underline" href={`/auth/login${suffix}`}>Back to sign in</Link></p>
+      )}
+      <p className="mt-3 text-xs">Need help? Call <a href="tel:+260771230217" className="font-medium text-ink-900">+260 771 230 217</a> or <Link href="/contact" className="font-medium text-ink-900 underline">contact us</Link>.</p>
     </div>
   );
 }

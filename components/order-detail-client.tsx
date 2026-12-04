@@ -94,7 +94,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   return (
     <div className="space-y-5 sm:space-y-6">
       {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
-      <section className="overflow-hidden rounded-[2rem] border border-sand-200 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-[2.5rem]">
+      <section className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-3xl">
         <div className="bg-ink-950 px-5 py-6 text-white sm:px-8 sm:py-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -126,7 +126,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
             </div>
             <div className="mt-5 space-y-3">
               {order.items?.map((item) => (
-                <article key={item.productId} className="rounded-[1.25rem] border border-sand-200 bg-sand-50/70 px-4 py-3.5">
+                <article key={item.productId} className="rounded-xl border border-sand-200 bg-sand-50/70 px-4 py-3.5">
                   <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink-950">{item.name}</p>
@@ -160,7 +160,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
           <aside className="bg-sand-50/60 p-5 sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Payment</p>
             <h3 className="mt-2 text-xl font-semibold tracking-tight text-ink-950">{isPaid ? "Payment confirmed" : "Payment needed"}</h3>
-            <div className={`mt-5 rounded-[1.25rem] border p-4 ${paymentStatusClass(order.payment?.status)}`}>
+            <div className={`mt-5 rounded-xl border p-4 ${paymentStatusClass(order.payment?.status)}`}>
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/75"><Check className="h-4 w-4" aria-hidden="true" /></span>
                 <div><p className="text-sm font-semibold">{paymentStatus}</p><p className="mt-0.5 text-xs opacity-75">{isPaid ? "Your order is ready to be prepared." : "Complete this step to confirm your order."}</p></div>

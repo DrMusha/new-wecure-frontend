@@ -1,31 +1,59 @@
-import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { MessageCircle } from "lucide-react";
 import { ProductSearch } from "@/components/product-search";
-import { SectionHeading } from "@/components/section-heading";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { listCategories } from "@/lib/backend";
+import { getCategoryIcon } from "@/lib/category-icons";
+import { site } from "@/lib/site";
 
-export default function SearchPage() {
+export const metadata: Metadata = {
+  title: "Search medicines",
+  robots: { index: false, follow: true },
+};
+
+const popular = ["Paracetamol", "Vitamin C", "Cough syrup", "Antacid", "Test strips", "Baby lotion"];
+
+export default async function SearchPage() {
+  const categories = (await listCategories().catch(() => [])).filter((category) => category?.id).slice(0, 8);
+
   return (
-    <div className="min-h-screen bg-mesh-radial text-ink-950">
+    <div className="min-h-screen bg-white text-ink-950">
       <SiteHeader />
-      <main id="content" className="mx-auto min-h-[60vh] max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-16">
-        <PageBreadcrumbs items={[{ label: "Search" }]} />
-        <SectionHeading
-          className="mt-7"
-          eyebrow="Find what you need"
-          title="Search medicines and health essentials."
-          description="Type a product name, brand, or category. We’ll suggest matching products as you type."
-        />
-        <div className="mt-8 rounded-[2rem] border border-white/80 bg-white/90 p-4 shadow-[0_24px_80px_-50px_rgba(15,23,42,0.45)] ring-1 ring-slate-200/70 sm:p-6">
-          <ProductSearch />
-          <div className="mt-5 flex flex-wrap gap-2 text-sm">
-            <span className="mr-1 self-center text-ink-900/55">Try:</span>
-            {['Pain relief', 'Vitamins', 'Baby care', 'Skin care'].map((term) => (
-              <a key={term} href={`/products?search=${encodeURIComponent(term)}`} className="rounded-full bg-sand-100 px-3 py-1.5 font-medium text-ink-900 transition hover:bg-brand-50 hover:text-brand-700">
-                {term}
-              </a>
-            ))}
-          </div>
+      <main id="content" className="container-page max-w-3xl py-8 sm:py-12">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Search medicines and health products</h1>
+        <p className="mt-1 text-sm text-ink-700 sm:text-base">Search by medicine name, brand, or what it&apos;s for.</p>
+        <div className="mt-6"><ProductSearch prominent id="search-page-input" /></div>
+
+        <h2 className="mt-8 text-sm font-semibold text-ink-950">Popular searches</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {popular.map((term) => (
+            <Link key={term} href={`/products?search=${encodeURIComponent(term)}`} className="rounded-full border border-sand-200 px-3 py-1.5 text-sm font-medium text-ink-800 hover:border-brand-300 hover:text-brand-700">{term}</Link>
+          ))}
+        </div>
+
+        {categories.length > 0 ? (
+          <>
+            <h2 className="mt-8 text-sm font-semibold text-ink-950">Browse categories</h2>
+            <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {categories.map((category) => {
+                const Icon = getCategoryIcon(category.name);
+                return (
+                  <li key={category.id}>
+                    <Link href={`/categories/${category.id}`} className="flex items-center gap-2.5 rounded-xl border border-sand-200 p-3 text-sm font-medium text-ink-900 hover:border-brand-300 hover:bg-brand-50/50">
+                      <Icon className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" /> <span className="leading-5">{category.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : null}
+
+        <div className="mt-10 flex items-start gap-3 rounded-2xl bg-emerald-50 p-4">
+          <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+          <p className="text-sm leading-6 text-ink-900">Can&apos;t find what you need? <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline">Message a pharmacist on WhatsApp</a> and we&apos;ll help you find it or a suitable alternative.</p>
         </div>
       </main>
       <SiteFooter />

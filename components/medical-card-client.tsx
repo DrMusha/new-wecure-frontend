@@ -170,7 +170,7 @@ export function MedicalCardClient() {
       {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
       {message ? <AuthMessage tone="success">{message}</AuthMessage> : null}
 
-      <section className="overflow-hidden rounded-[2rem] border border-sand-200 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-[2.5rem]">
+      <section className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-3xl">
         <div className="bg-[radial-gradient(circle_at_top_right,rgba(191,219,254,0.9),transparent_34%),linear-gradient(135deg,#eff6ff_0%,#ffffff_72%)] px-5 py-6 sm:px-8 sm:py-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -210,7 +210,7 @@ export function MedicalCardClient() {
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-[2rem] border border-sand-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl border border-sand-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><Activity className="h-5 w-5" aria-hidden="true" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Health log</p><h3 className="mt-1 text-xl font-semibold text-ink-950">Blood sugar</h3></div></div>
           <div className="mt-4 grid gap-3">
             <Field label="Glucose level"><Input value={sugar.glucoseLevel} onChange={(e) => setSugar((prev) => ({ ...prev, glucoseLevel: e.target.value }))} placeholder="e.g. 5.6" type="number" step="0.1" /></Field>
@@ -226,7 +226,7 @@ export function MedicalCardClient() {
           </div>
         </div>
 
-        <div className="rounded-[2rem] border border-sand-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl border border-sand-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-50 text-rose-700"><HeartPulse className="h-5 w-5" aria-hidden="true" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-rose-700">Health log</p><h3 className="mt-1 text-xl font-semibold text-ink-950">Blood pressure</h3></div></div>
           <div className="mt-4 grid gap-3">
             <div className="grid gap-3 sm:grid-cols-3">

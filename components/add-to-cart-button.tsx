@@ -30,17 +30,12 @@ export function AddToCartButton({ product, className, compact = false, ariaLabel
   }
 
   return <>
-    <Button type="button" onClick={handleAdd} aria-label={ariaLabel} className={cn("gap-2 rounded-full", className)}>
+    <Button type="button" onClick={handleAdd} aria-label={ariaLabel} className={cn("gap-2 rounded-full", added && "bg-emerald-600 hover:bg-emerald-700", className)}>
       {added ? <Check className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
-      {compact ? (
-        <>
-          <span className="sm:hidden">{added ? "Added" : "Add"}</span>
-          <span className="hidden sm:inline">{added ? "Added to bag" : "Add to bag"}</span>
-        </>
-      ) : (added ? "Added to bag" : "Add to bag")}
+      {added ? (compact ? "Added" : "Added to bag") : "Add to bag"}
     </Button>
     {added ? (
-      <div role="status" className="fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink-950 px-4 py-3 text-sm text-white shadow-2xl sm:bottom-6">
+      <div role="status" className="fixed inset-x-4 bottom-20 z-[70] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink-950 px-4 py-3 text-sm text-white shadow-2xl md:bottom-6">
         <span className="min-w-0 truncate"><span className="font-semibold">Added to bag.</span> {product.name}</span>
         <Link href="/bag" className="shrink-0 rounded-full bg-white px-3 py-1.5 font-semibold text-ink-950 hover:bg-brand-50">View bag</Link>
       </div>

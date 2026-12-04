@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ReceiptText } from "lucide-react";
+import { ChevronDown, Lock, ReceiptText } from "lucide-react";
+import { formatPrice } from "@/lib/site";
 import { AuthMessage } from "@/components/auth-message";
 import { PaymentPanel } from "@/components/payment-panel";
 import { SectionMessage } from "@/components/section-message";
@@ -76,90 +77,65 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
     return <SectionMessage title="Order not found" description="We could not find this order." />;
   }
 
+  const subtotal = Number(order.merchandiseSubtotal ?? (order.items || []).reduce((sum, item) => sum + item.price * item.quantity, 0));
+  const fee = Number(order.deliveryFee || 0);
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[0.88fr_1.12fr] lg:items-start lg:gap-8">
-      <aside className="overflow-hidden rounded-[1.5rem] border border-white/80 bg-white shadow-[0_24px_70px_-48px_rgba(15,23,42,0.55)] sm:rounded-[2rem]">
-        <div className="bg-ink-950 px-5 py-5 text-white sm:px-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-300">
-                Order {order.orderNumber || order.id}
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold">Payment summary</h2>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10">
-              <ReceiptText className="h-5 w-5 text-brand-200" aria-hidden="true" />
-            </div>
-          </div>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+      <div className="min-w-0">
+        {order.requiresReview ? (
+          <SectionMessage
+            title="We're reviewing your prescription"
+            description="Thank you for your order. A WeCure pharmacist will review your prescription and contact you shortly to confirm availability, price and payment before your order is prepared."
+          />
+        ) : order.paymentEligible === false ? (
+          <SectionMessage
+            title="We'll confirm your delivery fee"
+            description="Delivery outside Lusaka usually costs between K35 and K99 depending on your location. A WeCure team member will contact you shortly to confirm the fee before your order is processed."
+          />
+        ) : (
+          <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
+        )}
+      </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3">
-              <p className="text-xs text-white/60">Total</p>
-              <p className="mt-1 text-2xl font-semibold">ZMW {Number(order.amount || 0).toFixed(2)}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3">
-              <p className="text-xs text-white/60">Items</p>
-              <p className="mt-1 text-2xl font-semibold">{itemCount}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
+      <aside aria-label="Order summary" className="lg:sticky lg:top-36">
+        <div className="card p-5">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-ink-950">Order items</p>
-              <p className="mt-1 text-xs text-ink-900/55">Review before sending payment.</p>
+              <h2 className="text-base font-semibold text-ink-950">Order summary</h2>
+              <p className="mt-0.5 text-xs text-ink-700">Order {order.orderNumber || order.id} · {itemCount} {itemCount === 1 ? "item" : "items"}</p>
             </div>
-            {hiddenItemCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setItemsOpen((current) => !current)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
-              >
-                {itemsOpen ? "Show less" : `+${hiddenItemCount} more`}
-                <ChevronDown className={cn("h-4 w-4 transition", itemsOpen ? "rotate-180" : "")} aria-hidden="true" />
-              </button>
-            ) : null}
+            <ReceiptText className="h-5 w-5 text-ink-700" aria-hidden="true" />
           </div>
 
           {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
 
-          <div className="mt-4 space-y-2.5">
+          <ul className="mt-4 space-y-2.5 border-b border-sand-200 pb-4">
             {visibleItems.map((item) => (
-              <div key={item.productId} className="flex items-start justify-between gap-4 rounded-2xl border border-sand-200 bg-sand-50 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-ink-950">{item.name}</p>
-                  <p className="mt-1 text-sm text-ink-900/60">Qty {item.quantity}</p>
-                </div>
-                <p className="shrink-0 text-sm font-semibold text-ink-950">
-                  ZMW {Number(item.price * item.quantity).toFixed(2)}
-                </p>
-              </div>
+              <li key={item.productId} className="flex items-start justify-between gap-3 text-sm">
+                <span className="min-w-0 text-ink-900"><span className="font-medium">{item.quantity} ×</span> {item.name}</span>
+                <span className="shrink-0 font-medium">{formatPrice(item.price * item.quantity)}</span>
+              </li>
             ))}
-          </div>
+          </ul>
+          {hiddenItemCount > 0 ? (
+            <button type="button" onClick={() => setItemsOpen((current) => !current)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700">
+              {itemsOpen ? "Show less" : `Show ${hiddenItemCount} more`}
+              <ChevronDown className={cn("h-4 w-4 transition", itemsOpen ? "rotate-180" : "")} aria-hidden="true" />
+            </button>
+          ) : null}
 
-          <Link
-            href={`/orders/${order.id}`}
-            className="mt-5 inline-flex text-sm font-semibold text-brand-600 hover:text-brand-700"
-          >
-            View order details
-          </Link>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between"><dt className="text-ink-700">Subtotal</dt><dd>{formatPrice(subtotal)}</dd></div>
+            {order.loyaltyDiscount ? <div className="flex justify-between text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+            <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee === 0 ? "Free" : formatPrice(fee)}</dd></div>
+            <div className="flex items-baseline justify-between border-t border-sand-200 pt-3"><dt className="text-base font-semibold">Total to pay</dt><dd className="text-xl font-semibold">{formatPrice(order.amount)}</dd></div>
+          </dl>
+
+          <Link href={`/orders/${order.id}`} className="mt-4 inline-flex text-sm font-semibold text-brand-700 hover:underline">View order details</Link>
         </div>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Payments are processed securely by Lipila.</p>
       </aside>
-
-      {order.requiresReview ? (
-        <SectionMessage
-          title="Prescription review required"
-          description="Thank you for your order. A member of the WeCure Pharmacy team will review your prescription and contact you shortly to confirm medicine availability, pricing and payment before your order is processed."
-        />
-      ) : order.paymentEligible === false ? (
-        <SectionMessage
-          title="Delivery charges need confirmation"
-          description="Delivery charges for locations outside Lusaka vary between K35 and K99 depending on your location. A member of the WeCure Pharmacy team will contact you shortly to confirm your delivery charges before processing your order."
-        />
-      ) : (
-        <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
-      )}
     </div>
   );
 }

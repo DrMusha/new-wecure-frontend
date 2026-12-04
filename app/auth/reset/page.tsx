@@ -57,7 +57,7 @@ export default function ResetPage() {
   }
 
   return (
-    <div className="min-h-screen bg-mesh-radial">
+    <div className="min-h-screen bg-white">
       <SiteHeader />
       <AuthFormShell
         eyebrow="Recovery"
@@ -67,8 +67,8 @@ export default function ResetPage() {
       >
         {!otpSent ? (
           <form className="space-y-4" onSubmit={handleSendOtp}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-900">Email</label>
+            <div className="">
+              <label className="field-label">Email</label>
               <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" required />
             </div>
             {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
@@ -79,12 +79,12 @@ export default function ResetPage() {
           </form>
         ) : (
           <form className="space-y-4" onSubmit={handleVerifyOtp}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-900">Email</label>
+            <div className="">
+              <label className="field-label">Email</label>
               <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" required />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-900">OTP</label>
+            <div className="">
+              <label className="field-label">OTP</label>
               <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required />
             </div>
             {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}

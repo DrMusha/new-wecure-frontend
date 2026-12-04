@@ -85,7 +85,7 @@ export function OrdersClient() {
     <div className="space-y-4">
       {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
 
-      <div className="overflow-hidden rounded-[2rem] border border-sand-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-sand-200 px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">Order history</p>
@@ -112,7 +112,6 @@ export function OrdersClient() {
                 <tr key={order.id} className="align-top transition hover:bg-sand-50/70">
                   <td className="px-5 py-4">
                     <p className="text-sm font-semibold text-ink-950">{order.orderNumber || order.id}</p>
-                    <p className="mt-1 text-xs text-ink-900/55">{order.id}</p>
                   </td>
                   <td className="px-5 py-4">
                     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${orderStatusClass(order.status)}`}>
@@ -129,7 +128,7 @@ export function OrdersClient() {
                     ZMW {Number(order.amount || 0).toFixed(2)}
                   </td>
                   <td className="px-5 py-4 text-sm text-ink-900/70">
-                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "—"}
+                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
                   </td>
                   <td className="px-5 py-4 text-right">
                     <Link
@@ -151,7 +150,7 @@ export function OrdersClient() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-ink-950">{order.orderNumber || order.id}</p>
-                  <p className="mt-1 text-xs text-ink-900/55">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "Date unavailable"}</p>
+                  <p className="mt-1 text-xs text-ink-900/55">{order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable"}</p>
                 </div>
                 <span className="shrink-0 text-sm font-semibold text-ink-950">ZMW {Number(order.amount || 0).toFixed(2)}</span>
               </div>

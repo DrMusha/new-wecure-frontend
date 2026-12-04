@@ -3,7 +3,7 @@ import { AuthNewVerificationClient } from "@/components/auth-new-verification-cl
 
 export default function NewVerificationPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-mesh-radial" />}>
+    <Suspense fallback={<div className="min-h-screen bg-sand-50/60" />}>
       <AuthNewVerificationClient />
     </Suspense>
   );

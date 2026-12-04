@@ -1,20 +1,29 @@
 import Link from "next/link";
-import { FileUp, MessageCircle, PackageSearch, Phone, Send } from "lucide-react";
+import { ArrowRight, FileUp, HeartPulse, Package, Phone } from "lucide-react";
+import { site } from "@/lib/site";
 
 const actions = [
-  { label: "Shop now", href: "/products", icon: PackageSearch },
-  { label: "Upload prescription", href: "/prescription", icon: FileUp },
-  { label: "Call now", href: "tel:+260771230217", icon: Phone },
-  { label: "WhatsApp", href: "https://wa.me/260771230217", icon: MessageCircle },
-  { label: "Bulk order quote", href: "mailto:info@wecurepharmacy.com?subject=Bulk%20order%20quotation", icon: Send },
+  { title: "Upload a prescription", text: "Send a photo. A pharmacist checks it and prepares your order.", href: "/prescription", icon: FileUp, tone: "bg-plum-50 text-plum-600" },
+  { title: "Track your order", text: "See status, delivery and payment for every order.", href: "/orders", icon: Package, tone: "bg-brand-50 text-brand-700" },
+  { title: "Your health card", text: "Keep allergies, medication and readings in one place.", href: "/medical-card", icon: HeartPulse, tone: "bg-rose-50 text-rose-600" },
+  { title: "Speak to a pharmacist", text: `Call ${site.phoneDisplay} any time, day or night.`, href: `tel:${site.phone}`, icon: Phone, tone: "bg-emerald-50 text-emerald-700" },
 ];
 
 export function HomeActions() {
-  return <section className="border-y border-sand-200 bg-white">
-    <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-      {actions.map((action, index) => { const Icon = action.icon; return <Link key={action.label} href={action.href} className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 ${index === 0 ? "border-brand-200 bg-brand-50 text-brand-700" : "border-sand-200 text-ink-900"}`}><Icon className="h-4 w-4 text-brand-600" />{action.label}</Link>; })}
+  return (
+    <section aria-label="Quick actions" className="container-page -mt-2 sm:mt-0">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {actions.map(({ title, text, href, icon: Icon, tone }) => (
+          <Link key={title} href={href} className="card group flex flex-col p-4 transition hover:-translate-y-0.5 hover:border-brand-200 sm:p-5">
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="mt-3 flex items-center gap-1 text-sm font-semibold text-ink-950 sm:text-base">
+              {title}
+              <ArrowRight className="h-4 w-4 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden="true" />
+            </span>
+            <span className="mt-1 hidden text-sm leading-5 text-ink-700 sm:block">{text}</span>
+          </Link>
+        ))}
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

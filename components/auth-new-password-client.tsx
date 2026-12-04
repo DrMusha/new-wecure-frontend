@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
 import { submitNewPassword } from "@/lib/backend";
@@ -65,7 +65,7 @@ export function AuthNewPasswordClient() {
   }
 
   return (
-    <div className="min-h-screen bg-mesh-radial">
+    <div className="min-h-screen bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-6 sm:px-6 lg:px-8">
         <Link href="/" className="text-sm font-semibold uppercase tracking-[0.24em] text-ink-700">
           WeCure
@@ -78,13 +78,13 @@ export function AuthNewPasswordClient() {
         mode="password"
       >
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-900">New password</label>
-            <Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" required />
+          <div className="">
+            <label className="field-label">New password</label>
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-900">Confirm new password</label>
-            <Input value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} type="password" autoComplete="new-password" required />
+          <div className="">
+            <label className="field-label">Confirm new password</label>
+            <PasswordInput value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required />
           </div>
           {!token ? <AuthMessage tone="error">Please restart the reset flow and verify your OTP first.</AuthMessage> : null}
           {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}

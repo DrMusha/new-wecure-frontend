@@ -8,7 +8,7 @@ const values = [
 export function ValueBand() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="rounded-[2rem] border border-ink-900/10 bg-ink-950 px-6 py-5 text-white">
+      <div className="rounded-2xl border border-ink-900/10 bg-ink-950 px-6 py-5 text-white">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm font-medium text-white/70">
             The original WeCare storefront spoke to every household need.

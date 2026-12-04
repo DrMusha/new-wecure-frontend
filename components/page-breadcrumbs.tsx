@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Home } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type BreadcrumbItem = {
@@ -18,31 +18,22 @@ export function PageBreadcrumbs({ items, className }: PageBreadcrumbsProps) {
   }
 
   return (
-    <nav aria-label="Breadcrumb" className={cn("flex flex-wrap items-center gap-2 text-sm", className)}>
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-blue-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-      >
-        <Home className="h-3.5 w-3.5" />
-        Home
-      </Link>
-      {items.map((item) => (
-        <span key={item.label} className="flex min-w-0 items-center gap-2">
-          <ChevronRight className="h-4 w-4 text-gray-400" />
-          {item.href ? (
-            <Link
-              href={item.href}
-              className="rounded-full px-2 py-1 font-medium text-gray-600 transition hover:text-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-            >
-              {item.label}
-            </Link>
-          ) : (
-            <span className="max-w-full break-words rounded-full px-2 py-1 font-semibold text-gray-950">
-              {item.label}
-            </span>
-          )}
-        </span>
-      ))}
+    <nav aria-label="Breadcrumb" className={cn("min-w-0 text-sm", className)}>
+      <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-ink-700">
+        <li>
+          <Link href="/" className="hover:text-brand-700">Home</Link>
+        </li>
+        {items.map((item, index) => (
+          <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-700/60" aria-hidden="true" />
+            {item.href ? (
+              <Link href={item.href} className="hover:text-brand-700">{item.label}</Link>
+            ) : (
+              <span aria-current="page" className="max-w-[16rem] truncate font-medium text-ink-950">{item.label}</span>
+            )}
+          </li>
+        ))}
+      </ol>
     </nav>
   );
 }

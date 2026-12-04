@@ -2,47 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, HeartPulse, ShoppingBag, UserCircle2 } from "lucide-react";
+import { ClipboardList, Gift, HeartPulse, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const accountLinks = [
-  { href: "/account", label: "Profile", icon: UserCircle2 },
+  { href: "/account", label: "Overview", icon: UserRound },
   { href: "/orders", label: "Orders", icon: ClipboardList },
-  { href: "/medical-card", label: "Medical Card", icon: HeartPulse },
-  { href: "/bag", label: "Bag", icon: ShoppingBag },
+  { href: "/medical-card", label: "Health card", icon: HeartPulse },
+  { href: "/loyalty", label: "Rewards", icon: Gift },
 ];
 
 export function AccountNav() {
-  const pathname = usePathname();
-  const currentPath = pathname || "";
+  const pathname = usePathname() || "";
 
   return (
-    <nav
-      aria-label="Account navigation"
-      className="overflow-x-auto rounded-[1.5rem] border border-sand-200 bg-white p-2 shadow-sm"
-    >
-      <div className="flex min-w-max gap-2">
-        {accountLinks.map((link) => {
-          const Icon = link.icon;
-          const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
+    <nav aria-label="Account" className="-mx-4 overflow-x-auto border-b border-sand-200 px-4 scrollbar-none sm:mx-0 sm:px-0">
+      <ul className="flex min-w-max gap-1">
+        {accountLinks.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100",
-                active
-                  ? "bg-brand-600 text-white shadow-sm"
-                  : "border border-sand-200 bg-sand-50 text-ink-800 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700",
-              )}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {link.label}
-            </Link>
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn("inline-flex h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium transition", active ? "border-brand-600 text-brand-700" : "border-transparent text-ink-700 hover:text-ink-950")}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </nav>
   );
 }

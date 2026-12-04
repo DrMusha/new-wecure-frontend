@@ -9,7 +9,7 @@ type ErrorStateProps = {
 
 export function ErrorState({ title, description, retryHref = "/" }: ErrorStateProps) {
   return (
-    <div className="rounded-[2rem] border border-coral-200 bg-coral-50 p-8">
+    <div className="rounded-2xl border border-coral-200 bg-coral-50 p-8">
       <div className="flex items-start gap-4">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-coral-300 shadow-sm">
           <AlertTriangle className="h-5 w-5" />

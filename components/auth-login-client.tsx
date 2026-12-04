@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { BrandMark } from "@/components/brand-mark";
+import { Input, PasswordInput } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
 import { SiteHeader } from "@/components/site-header";
@@ -19,19 +18,9 @@ export function AuthLoginClient() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-
-  function handleBack() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-      return;
-    }
-
-    router.push("/");
-  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,75 +39,52 @@ export function AuthLoginClient() {
       router.push(safeInternalPath(nextPath, "/account"));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed.");
+      setError(friendlyAuthError(err, "We couldn't sign you in. Check your email and password and try again."));
     } finally {
       setPending(false);
     }
   }
 
+  const nextPath = safeInternalPath(searchParams?.get("next"), "") || undefined;
+  const fromCheckout = Boolean(nextPath && (nextPath.startsWith("/bag") || nextPath.startsWith("/checkout")));
+
   return (
-    <div className="min-h-screen bg-mesh-radial">
+    <div className="min-h-screen bg-white">
       <SiteHeader />
-      <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-6 lg:px-8">
-        <button
-          type="button"
-          onClick={handleBack}
-          aria-label="Go back"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-blue-500 bg-white text-blue-600 shadow-sm transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-      </div>
       <AuthFormShell
-        eyebrow="Authentication"
-        title="Welcome back"
-        description="Sign in to manage orders, checkout, and your medical card."
+        title="Sign in to WeCure"
+        description={fromCheckout ? "Sign in to finish your order. Your bag is saved." : "Track orders, reorder quickly and keep your health card up to date."}
         mode="login"
-        nextPath={safeInternalPath(searchParams?.get("next"), "") || undefined}
-        topContent={
-          <div className="flex justify-center">
-            <BrandMark href="/" />
-          </div>
-        }
+        nextPath={nextPath}
       >
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-900">Email</label>
-            <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" required />
+        <form className="space-y-5" onSubmit={handleSubmit} noValidate={false}>
+          <div>
+            <label htmlFor="login-email" className="field-label">Email address</label>
+            <Input id="login-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-900">Password</label>
-            <div className="relative">
-              <Input
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                className="pr-12"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((current) => !current)}
-                className="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-ink-700 transition hover:text-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="login-password" className="field-label">Password</label>
+              <Link href="/auth/reset" className="mb-1.5 text-sm font-medium text-brand-700 hover:underline">Forgot password?</Link>
             </div>
+            <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </div>
           {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
           {message ? <AuthMessage tone="success">{message}</AuthMessage> : null}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={pending}>
-              {pending ? "Signing in..." : "Sign in"}
-            </Button>
-            <Link href="/auth/reset" className="text-sm font-medium text-brand-600">
-              Forgot password?
-            </Link>
-          </div>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Signing in…" : "Sign in"}
+          </Button>
+          <p className="flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure, encrypted sign-in</p>
         </form>
       </AuthFormShell>
     </div>
   );
+}
+
+export function friendlyAuthError(err: unknown, fallback: string) {
+  const message = err instanceof Error ? err.message : "";
+  if (!message || /^Request failed with/i.test(message) || /failed to fetch|network/i.test(message)) {
+    return /failed to fetch|network/i.test(message) ? "We couldn't reach WeCure. Check your internet connection and try again." : fallback;
+  }
+  return message;
 }
