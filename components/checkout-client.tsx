@@ -81,7 +81,24 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
   const fee = Number(order.deliveryFee || 0);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+    <div className="grid gap-4 pb-28 md:pb-0 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+      <details className="card group px-4 py-3 lg:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate font-semibold text-ink-950">Order {order.orderNumber || order.id} · {itemCount} {itemCount === 1 ? "item" : "items"}</span>
+          <span className="flex shrink-0 items-center gap-1 font-semibold text-ink-950">{order.paymentEligible === false ? "Fee to confirm" : formatPrice(order.amount)}<ChevronDown className="h-4 w-4 text-ink-700 transition group-open:rotate-180" aria-hidden="true" /></span>
+        </summary>
+        <ul className="mt-3 space-y-2 border-t border-sand-200 pt-3 text-sm">
+          {(order.items || []).map((item) => (
+            <li key={item.productId} className="flex justify-between gap-3"><span className="min-w-0 text-ink-900">{item.quantity} × {item.name}</span><span className="shrink-0">{formatPrice(item.price * item.quantity)}</span></li>
+          ))}
+        </ul>
+        <dl className="mt-3 space-y-1.5 border-t border-sand-200 pt-3 text-sm">
+          {order.loyaltyDiscount ? <div className="flex justify-between text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+          <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee > 0 ? formatPrice(fee) : order.deliveryClassification === "outside_lusaka" ? "To be confirmed" : "Free"}</dd></div>
+          {order.serviceFee ? <div className="flex justify-between"><dt className="text-ink-700">Service fee</dt><dd>{formatPrice(order.serviceFee)}</dd></div> : null}
+          <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
+        </dl>
+      </details>
       <div className="min-w-0">
         {order.requiresReview ? (
           <SectionMessage
@@ -91,14 +108,14 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
         ) : order.paymentEligible === false ? (
           <SectionMessage
             title="We'll confirm your delivery fee"
-            description="Delivery outside Lusaka usually costs between K35 and K99 depending on your location. A WeCure team member will contact you shortly to confirm the fee before your order is processed."
+            description="Your order is saved. Delivery outside Lusaka usually costs K35 to K99 depending on where you are. A WeCure team member will contact you to confirm the fee, then you can pay here or from My orders in one step."
           />
         ) : (
           <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
         )}
       </div>
 
-      <aside aria-label="Order summary" className="lg:sticky lg:top-36">
+      <aside aria-label="Order summary" className="hidden lg:sticky lg:top-36 lg:block">
         <div className="card p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
