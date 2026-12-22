@@ -6,9 +6,12 @@ export type CheckoutResumeDraft = {
     state: string;
     country: string;
     phoneNumber: string;
+    district?: string;
     latitude?: number;
     longitude?: number;
   };
+  /** The customer's answer to "Are you in Lusaka?", when they gave one. */
+  area?: "lusaka" | "outside";
   prescription: string;
   deliveryMethod: "delivery" | "pickup";
   branchId: string;

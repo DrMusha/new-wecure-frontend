@@ -110,6 +110,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
             <dl className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between gap-3"><dt className="text-ink-700">Items</dt><dd className="text-ink-950">{formatPrice(subtotal)}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-ink-700">{pickup ? "Pickup" : "Delivery"}</dt><dd className="text-ink-950">{order.deliveryFee ? formatPrice(order.deliveryFee) : pickup ? "Free" : "Confirmed by our team"}</dd></div>
+              {order.serviceFee ? <div className="flex justify-between gap-3"><dt className="text-ink-700">Service fee</dt><dd className="text-ink-950">{formatPrice(order.serviceFee)}</dd></div> : null}
               {order.loyaltyDiscount ? <div className="flex justify-between gap-3 text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
               <div className="flex justify-between gap-3 border-t border-sand-200 pt-2 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
             </dl>

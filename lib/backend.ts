@@ -191,6 +191,13 @@ export type Order = {
   loyaltyDiscount?: number;
   loyaltyDiscountRate?: number;
   deliveryFee?: number;
+  serviceFee?: number;
+  deliveryNight?: boolean;
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryDistrict?: string;
+  deliveryProvince?: string;
+  deliveryPhone?: string;
   deliveryQuoteId?: string;
   deliveryMethod?: "delivery" | "pickup" | string;
   deliveryClassification?: "lusaka" | "outside_lusaka" | "pickup" | string;
@@ -204,6 +211,8 @@ export type Order = {
   updatedAt?: string;
 };
 
+export type DeliveryArea = "lusaka" | "outside";
+
 export type DeliveryQuote = {
   id: string;
   method: "delivery" | "pickup";
@@ -211,6 +220,13 @@ export type DeliveryQuote = {
   classification: "lusaka" | "outside_lusaka" | "pickup";
   merchandiseSubtotal: number;
   deliveryFee: number;
+  /** Fixed charge on every order (whole kwacha). Older backends omit it. */
+  serviceFee?: number;
+  /** True when a Lusaka delivery was priced at the night rate. */
+  night?: boolean;
+  area?: DeliveryArea;
+  district?: string;
+  province?: string;
   totalAmount: number;
   currency: string;
   paymentEligible: boolean;
@@ -429,8 +445,12 @@ export function requestDeliveryQuote(
   payload: {
     method: "delivery" | "pickup";
     branchId?: string;
+    area?: DeliveryArea;
     address?: string;
     city?: string;
+    district?: string;
+    province?: string;
+    phoneNumber?: string;
     latitude?: number;
     longitude?: number;
     merchandiseSubtotal: number;

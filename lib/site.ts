@@ -11,6 +11,22 @@ export const site = {
   hours: "Open 24 hours, every day",
   /** Card checkout is switched on with NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=true. */
   cardPayments: process.env.NEXT_PUBLIC_CARD_PAYMENTS_ENABLED === "true",
+  /**
+   * Delivery prices for display before a quote. The backend quote is what the
+   * customer pays; keep these in step with Admin → Settings → Delivery.
+   */
+  delivery: {
+    serviceFee: 6,
+    lusakaDayFee: 35,
+    lusakaNightFee: 49,
+    dayStartsAt: "06:00",
+    nightStartsAt: "19:00",
+    freeDeliveryFrom: 500,
+    outsideLusakaRange: "K35 to K99",
+  },
+  provinces: ["Central", "Copperbelt", "Eastern", "Luapula", "Lusaka", "Muchinga", "Northern", "North-Western", "Southern", "Western"],
+  /** Browser key for the delivery map, restricted to the site's domains in Google Cloud. */
+  googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
   branches: [
     { name: "Avondale", address: "Great East & Acacia Roads, Lusaka" },
     { name: "Chalala", address: "Joe Chibangu Road, next to Buffalo Park" },

@@ -128,7 +128,8 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-ink-700">Subtotal</dt><dd>{formatPrice(subtotal)}</dd></div>
             {order.loyaltyDiscount ? <div className="flex justify-between text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
-            <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee === 0 ? "Free" : formatPrice(fee)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee > 0 ? formatPrice(fee) : order.deliveryClassification === "outside_lusaka" ? "To be confirmed" : "Free"}</dd></div>
+            {order.serviceFee ? <div className="flex justify-between"><dt className="text-ink-700">Service fee</dt><dd>{formatPrice(order.serviceFee)}</dd></div> : null}
             <div className="flex items-baseline justify-between border-t border-sand-200 pt-3"><dt className="text-base font-semibold">Total to pay</dt><dd className="text-xl font-semibold">{formatPrice(order.amount)}</dd></div>
           </dl>
 
