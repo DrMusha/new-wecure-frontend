@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getCart } from "@/lib/cart";
+import { cartSubtotal } from "@/lib/money";
 import { formatPrice } from "@/lib/site";
 
 export function CartLink() {
@@ -14,7 +15,7 @@ export function CartLink() {
     const update = () => {
       const cart = getCart();
       setCount(cart.reduce((sum, item) => sum + item.quantity, 0));
-      setTotal(cart.reduce((sum, item) => sum + item.quantity * item.price, 0));
+      setTotal(cartSubtotal(cart));
     };
     update();
     window.addEventListener("storage", update);

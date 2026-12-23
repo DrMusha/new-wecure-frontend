@@ -48,3 +48,8 @@ export function formatPrice(value: number | undefined | null) {
   const amount = Number(value ?? 0);
   return `ZMW ${amount.toLocaleString("en-ZM", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+/** Short form for sentences: K35, or K35.50 when there are ngwee. */
+export function formatShortPrice(value: number) {
+  return `K${Number.isInteger(value) ? value : value.toFixed(2)}`;
+}

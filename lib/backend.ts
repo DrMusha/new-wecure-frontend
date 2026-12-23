@@ -220,7 +220,7 @@ export type DeliveryQuote = {
   classification: "lusaka" | "outside_lusaka" | "pickup";
   merchandiseSubtotal: number;
   deliveryFee: number;
-  /** Fixed charge on every order (whole kwacha). Older backends omit it. */
+  /** Fixed charge on every order (kwacha). Older backends omit it. */
   serviceFee?: number;
   /** True when a Lusaka delivery was priced at the night rate. */
   night?: boolean;

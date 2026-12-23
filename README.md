@@ -47,7 +47,7 @@ npm run verify   # type check, node --test tests/*.test.cjs, production build
 | `.agents/SKILL.md` | Mobile layout rules |
 
 The server decides prices, delivery fees and payment results. The bag and payment screens only
-show what the backend returns. Money is whole kwacha.
+show what the backend returns. Money is in kwacha and can include ngwee (`35.5`); never multiply or divide by 100, except to add amounts up (`lib/money.ts`).
 
 ## Deploy
 

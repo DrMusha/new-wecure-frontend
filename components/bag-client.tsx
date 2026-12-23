@@ -29,7 +29,8 @@ import { ArrowLeft, ArrowRight, Check, FileText, LocateFixed, Lock, MapPin, Mess
 import { LocationPicker, type PickedLocation } from "@/components/location-picker";
 import { ProductImage } from "@/components/product-image";
 import { PaymentBadges } from "@/components/payment-badges";
-import { formatPrice, site } from "@/lib/site";
+import { cartSubtotal } from "@/lib/money";
+import { formatPrice, formatShortPrice, site } from "@/lib/site";
 
 type DeliveryState = {
   address: string;
@@ -210,7 +211,7 @@ export function BagClient() {
   }, [token]);
 
   const total = useMemo(
-    () => cart.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    () => cartSubtotal(cart),
     [cart],
   );
   const itemCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
@@ -285,7 +286,7 @@ export function BagClient() {
         area: "lusaka",
         latitude: delivery.latitude,
         longitude: delivery.longitude,
-        merchandiseSubtotal: Math.round(total),
+        merchandiseSubtotal: total,
         currency: "ZMW",
       })
         .then((preview) => { if (!cancelled) setFeePreview(preview); })
@@ -355,7 +356,7 @@ export function BagClient() {
         phoneNumber: delivery.phoneNumber.trim(),
         latitude: deliveryMethod === "delivery" && !outside ? delivery.latitude : undefined,
         longitude: deliveryMethod === "delivery" && !outside ? delivery.longitude : undefined,
-        merchandiseSubtotal: Math.round(total),
+        merchandiseSubtotal: total,
         currency: "ZMW",
       });
       setQuote(nextQuote);
@@ -720,7 +721,7 @@ export function BagClient() {
 /** The Lusaka delivery fee for the pinned spot, or the price list until we have one. */
 function DeliveryFeeNotice({ preview, loading, signedIn, located }: { preview: DeliveryQuote | null; loading: boolean; signedIn: boolean; located: boolean }) {
   const { lusakaDayFee, lusakaNightFee, dayStartsAt, nightStartsAt, freeDeliveryFrom } = site.delivery;
-  const priceList = `K${lusakaDayFee} from ${dayStartsAt} to ${nightStartsAt}, K${lusakaNightFee} from ${nightStartsAt} to ${dayStartsAt}. Free on orders of K${freeDeliveryFrom} or more.`;
+  const priceList = `${formatShortPrice(lusakaDayFee)} from ${dayStartsAt} to ${nightStartsAt}, ${formatShortPrice(lusakaNightFee)} from ${nightStartsAt} to ${dayStartsAt}. Free on orders of ${formatShortPrice(freeDeliveryFrom)} or more.`;
 
   if (preview?.classification === "outside_lusaka") {
     return <AuthMessage tone="neutral">This pin is outside Lusaka. {preview.message || OUTSIDE_LUSAKA_NOTICE}</AuthMessage>;
@@ -733,7 +734,7 @@ function DeliveryFeeNotice({ preview, loading, signedIn, located }: { preview: D
         <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
         <p className="text-sm text-ink-900">
           <span className="block font-semibold text-ink-950">{free ? "Free delivery" : `Delivery fee ${formatPrice(preview.deliveryFee)}`}</span>
-          {free ? `Your order is K${freeDeliveryFrom} or more.` : preview.night ? `Night rate, ${nightStartsAt} to ${dayStartsAt}.` : `Day rate, ${dayStartsAt} to ${nightStartsAt}.`}
+          {free ? `Your order is ${formatShortPrice(freeDeliveryFrom)} or more.` : preview.night ? `Night rate, ${nightStartsAt} to ${dayStartsAt}.` : `Day rate, ${dayStartsAt} to ${nightStartsAt}.`}
         </p>
       </div>
     );
