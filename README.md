@@ -23,7 +23,6 @@ Without `BACKEND_PROXY_TARGET`, the `/backend` rewrite points at the live server
 | `BACKEND_PROXY_TARGET` | Where the `/backend` rewrite sends requests (build time) |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL for links, sitemap and server-side calls |
 | `NEXT_PUBLIC_CARD_PAYMENTS_ENABLED` | `true` shows card payment; leave `false` unless the backend has card on |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Map and place search in the bag. Restrict the key to WeCure domains |
 
 Every `NEXT_PUBLIC_*` value is public and fixed at build time.
 

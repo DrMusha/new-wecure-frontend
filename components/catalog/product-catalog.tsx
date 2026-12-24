@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, FileUp, MessageCircle, Search, SearchX, ShieldCheck, Sparkles, Truck, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, FileUp, MessageCircle, Search, ShieldCheck, Sparkles, Truck, X } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
 import { SortSelect } from "@/components/catalog/sort-select";
 import { MobileFilters, type FilterGroup } from "@/components/catalog/mobile-filters";
 import { listCategories, listProductsPage, type Category } from "@/lib/backend";
 import { getCategoryIcon } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
-import { site } from "@/lib/site";
+import { site, whatsappProductRequest } from "@/lib/site";
 
 export const CATALOG_PAGE_SIZE = 12;
 
@@ -302,12 +302,12 @@ export async function ProductCatalog({ params, basePath, lockedCategory, title, 
               </>
             ) : (
               <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-sand-300 px-6 py-14 text-center">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-sand-100 text-ink-700"><SearchX className="h-6 w-6" aria-hidden="true" /></span>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><MessageCircle className="h-6 w-6" aria-hidden="true" /></span>
                 <h2 className="mt-4 text-lg font-semibold text-ink-950">{params.search ? `We couldn't find "${params.search}"` : "No products match these filters"}</h2>
-                <p className="mt-2 max-w-md text-sm leading-6 text-ink-700">Check the spelling, try a brand or generic name, or ask our pharmacists. We can often source items that aren&apos;t listed online.</p>
+                <p className="mt-2 max-w-md text-sm leading-6 text-ink-700">This product might not be on our website but could be available in store. Contact us directly on WhatsApp to ask for it.</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
-                  <Link href={lockedCategory ? basePath : "/products"} className="btn-primary">{chips.length ? "Clear filters" : "Browse all products"}</Link>
-                  <a href={`${site.whatsapp}?text=${encodeURIComponent(params.search ? `Hi WeCure, do you have ${params.search}?` : "Hi WeCure, I'm looking for a product.")}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Ask a pharmacist</a>
+                  <a href={whatsappProductRequest(params.search)} target="_blank" rel="noopener noreferrer" className="btn bg-emerald-600 text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Ask on WhatsApp</a>
+                  <Link href={lockedCategory ? basePath : "/products"} className="btn-secondary">{chips.length ? "Clear filters" : "Browse all products"}</Link>
                 </div>
               </div>
             )}

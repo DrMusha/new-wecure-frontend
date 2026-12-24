@@ -9,7 +9,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About WeCure Pharmacy",
-  description: "WeCure is a Lusaka pharmacy with branches in Avondale, Chalala and Cairo Road, bringing genuine medicines and pharmacist advice online.",
+  description: "WeCure is a Zambian pharmacy serving the whole country, with branches in Avondale, Chalala and Cairo Road, bringing genuine medicines and pharmacist advice online.",
   alternates: { canonical: "/about" },
 };
 
@@ -30,7 +30,7 @@ export default function AboutPage() {
           <div>
             <p className="eyebrow">About WeCure</p>
             <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Your neighbourhood pharmacy, now online.</h1>
-            <p className="mt-4 text-base leading-7 text-ink-800">WeCure Pharmacy serves Lusaka from our branches in Avondale, Chalala and Cairo Road. Our online store brings the same care to your phone: genuine medicines, clear prices, pharmacist advice, and secure payment.</p>
+            <p className="mt-4 text-base leading-7 text-ink-800">WeCure Pharmacy serves the whole of Zambia, with branches in Avondale, Chalala and Cairo Road. Our online store brings the same care to your phone: genuine medicines, clear prices, pharmacist advice, and secure payment.</p>
             <p className="mt-3 text-base leading-7 text-ink-800">Whether you need everyday essentials, a repeat prescription, or help choosing the right product, our team is here {site.hours.toLowerCase()}.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/products" className="btn-primary">Shop now</Link>

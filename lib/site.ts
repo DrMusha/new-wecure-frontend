@@ -17,16 +17,9 @@ export const site = {
    */
   delivery: {
     serviceFee: 6,
-    lusakaDayFee: 35,
-    lusakaNightFee: 49,
-    dayStartsAt: "06:00",
-    nightStartsAt: "19:00",
-    freeDeliveryFrom: 500,
     outsideLusakaRange: "K35 to K99",
   },
   provinces: ["Central", "Copperbelt", "Eastern", "Luapula", "Lusaka", "Muchinga", "Northern", "North-Western", "Southern", "Western"],
-  /** Browser key for the delivery map, restricted to the site's domains in Google Cloud. */
-  googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
   branches: [
     { name: "Avondale", address: "Great East & Acacia Roads, Lusaka" },
     { name: "Chalala", address: "Joe Chibangu Road, next to Buffalo Park" },
@@ -49,7 +42,7 @@ export function formatPrice(value: number | undefined | null) {
   return `ZMW ${amount.toLocaleString("en-ZM", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Short form for sentences: K35, or K35.50 when there are ngwee. */
-export function formatShortPrice(value: number) {
-  return `K${Number.isInteger(value) ? value : value.toFixed(2)}`;
+/** Opens a WhatsApp chat with the pharmacy asking for a product the search didn't find. */
+export function whatsappProductRequest(term: string) {
+  return `${site.whatsapp}?text=${encodeURIComponent(term ? `Hi WeCure, do you have ${term}?` : "Hi WeCure, I'm looking for a product.")}`;
 }

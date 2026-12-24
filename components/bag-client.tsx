@@ -25,12 +25,11 @@ import {
 } from "@/lib/backend";
 import { getAuthToken, getAuthUser } from "@/lib/session";
 import { clearCheckoutResume, getCheckoutResume, resumeCheckoutStep, saveCheckoutResume } from "@/lib/checkout-resume";
-import { ArrowLeft, ArrowRight, Check, FileText, LocateFixed, Lock, MapPin, MessageCircle, Minus, Moon, Phone, Plus, ShoppingBag, Store, Sun, Trash2, Truck } from "lucide-react";
-import { LocationPicker, type PickedLocation } from "@/components/location-picker";
+import { ArrowLeft, ArrowRight, FileText, LocateFixed, Lock, MessageCircle, Minus, Phone, Plus, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
 import { ProductImage } from "@/components/product-image";
 import { PaymentBadges } from "@/components/payment-badges";
 import { cartSubtotal } from "@/lib/money";
-import { formatPrice, formatShortPrice, site } from "@/lib/site";
+import { formatPrice, site } from "@/lib/site";
 
 type DeliveryState = {
   address: string;
@@ -71,6 +70,9 @@ const emptyDelivery: DeliveryState = {
 
 const OUTSIDE_LUSAKA_NOTICE = `Delivery charges for locations outside Lusaka vary between ${site.delivery.outsideLusakaRange} depending on your location. A member of the WeCure Pharmacy team will contact you shortly to confirm your delivery charges before processing your order.`;
 
+/** What checkout saved as the address when it asked for a map pin instead. */
+const OLD_PIN_ONLY_ADDRESS = "Pinned location on the map";
+
 /** The delivery address saved to the customer's profile, in the backend's shape. */
 function savedDeliveryDetails(delivery: DeliveryState, area: DeliveryArea) {
   const address = delivery.address.trim();
@@ -86,7 +88,7 @@ function savedDeliveryDetails(delivery: DeliveryState, area: DeliveryArea) {
     };
   }
   return {
-    address: address || "Pinned location on the map",
+    address,
     city: "Lusaka",
     state: "Lusaka",
     country: "Zambia",
@@ -108,7 +110,7 @@ export function BagClient() {
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
   // "Are you in Lusaka?" Unanswered until the customer picks Yes or No.
   const [area, setArea] = useState<DeliveryArea | null>(null);
-  // A live quote for the pinned Lusaka location, so the fee shows before review.
+  // A live Lusaka quote, so the fee shows before review.
   const [feePreview, setFeePreview] = useState<DeliveryQuote | null>(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -197,14 +199,15 @@ export function BagClient() {
     getDeliveryDetails(token)
       .then((details) =>
         setDelivery((current) => ({
-          address: current.address || details.address || "",
+          address: current.address || (details.address === OLD_PIN_ONLY_ADDRESS ? "" : details.address) || "",
           city: current.city || details.city || "",
           state: current.state || details.state || "",
           country: current.country === "Zambia" ? details.country || current.country : current.country,
           phoneNumber: current.phoneNumber || details.phoneNumber || "",
           district: current.district || (details.state && details.state !== "Lusaka" ? details.city || "" : ""),
-          latitude: current.latitude ?? details.latitude,
-          longitude: current.longitude ?? details.longitude,
+          // A location shared for an earlier order may not match this address, so it isn't reused.
+          latitude: current.latitude,
+          longitude: current.longitude,
         })),
       )
       .catch(() => undefined);
@@ -225,7 +228,7 @@ export function BagClient() {
 
   function useCurrentLocation() {
     if (!navigator.geolocation) {
-      setLocationMessage("This browser can't share your location. Pin it on the map instead.");
+      setLocationMessage("This browser can't share your location. Your address is enough.");
       return;
     }
 
@@ -233,37 +236,25 @@ export function BagClient() {
     setLocationMessage(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        const locationReference = `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`;
         setDelivery((current) => ({
           ...current,
           latitude: coords.latitude,
           longitude: coords.longitude,
         }));
         setQuote(null);
-        setLocationMessage(`Location found: ${locationReference}. Check the pin on the map if it looks off.`);
+        setLocationMessage("Location added.");
         setLocationLoading(false);
       },
       (locationError) => {
         const errorMessage = locationError.code === locationError.PERMISSION_DENIED
-          ? "Location access was not allowed. Pin your location on the map instead."
-          : "We could not find your location. Try again or pin it on the map.";
+          ? "Location access was not allowed. Your address is enough."
+          : "We could not find your location. Your address is enough.";
         setLocationMessage(errorMessage);
         setLocationLoading(false);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
     );
   }
-
-  const pickOnMap = useCallback((location: PickedLocation) => {
-    setDelivery((current) => ({
-      ...current,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      address: current.address.trim() || !location.label ? current.address : location.label,
-    }));
-    setQuote(null);
-    setLocationMessage(location.label ? `Pinned: ${location.label}.` : "Pin placed. Drag it if it isn't on your exact spot.");
-  }, []);
 
   function chooseArea(next: DeliveryArea) {
     setArea(next);
@@ -272,32 +263,22 @@ export function BagClient() {
     setError(null);
   }
 
-  // Show the Lusaka delivery fee as soon as the pin is set (signed-in customers only).
+  // Show the Lusaka delivery fee as soon as they answer Yes (signed-in customers only).
   useEffect(() => {
-    if (!token || deliveryMethod !== "delivery" || area !== "lusaka" || delivery.latitude === undefined || delivery.longitude === undefined) {
+    if (!token || deliveryMethod !== "delivery" || area !== "lusaka") {
       setFeePreview(null);
       return;
     }
     let cancelled = false;
     setFeeLoading(true);
-    const timer = window.setTimeout(() => {
-      requestDeliveryQuote(token, {
-        method: "delivery",
-        area: "lusaka",
-        latitude: delivery.latitude,
-        longitude: delivery.longitude,
-        merchandiseSubtotal: total,
-        currency: "ZMW",
-      })
-        .then((preview) => { if (!cancelled) setFeePreview(preview); })
-        .catch(() => { if (!cancelled) setFeePreview(null); })
-        .finally(() => { if (!cancelled) setFeeLoading(false); });
-    }, 400);
+    requestDeliveryQuote(token, { method: "delivery", area: "lusaka", merchandiseSubtotal: total, currency: "ZMW" })
+      .then((preview) => { if (!cancelled) setFeePreview(preview); })
+      .catch(() => { if (!cancelled) setFeePreview(null); })
+      .finally(() => { if (!cancelled) setFeeLoading(false); });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
-  }, [token, deliveryMethod, area, delivery.latitude, delivery.longitude, total]);
+  }, [token, deliveryMethod, area, total]);
 
   function continueToDelivery() {
     if (cart.length === 0) {
@@ -326,8 +307,8 @@ export function BagClient() {
         setError("Tell us whether you're in Lusaka so we can work out delivery.");
         return;
       }
-      if (area === "lusaka" && (delivery.latitude === undefined || delivery.longitude === undefined)) {
-        setError("Use your current location or drop a pin on the map so we know where to deliver.");
+      if (area === "lusaka" && !delivery.address.trim()) {
+        setError("Enter your delivery address so we know where to bring your order.");
         return;
       }
       if (area === "outside" && (!delivery.state.trim() || !delivery.district.trim())) {
@@ -425,7 +406,7 @@ export function BagClient() {
           : formatPrice(deliveryFee);
   const deliveryAddressText = area === "outside"
     ? [delivery.address.trim(), delivery.district.trim(), delivery.state.trim()].filter(Boolean).join(", ")
-    : [delivery.address.trim() || "Pinned location", "Lusaka"].join(", ");
+    : `${delivery.address.trim()}, Lusaka`;
 
   if (cart.length === 0 && !pending) {
     return (
@@ -559,7 +540,7 @@ export function BagClient() {
                     <legend className="field-label">Are you in Lusaka?</legend>
                     <div className="grid grid-cols-2 gap-3">
                       {([
-                        { value: "lusaka", title: "Yes", text: "Pin your exact location" },
+                        { value: "lusaka", title: "Yes", text: "Pay online now" },
                         { value: "outside", title: "No", text: "Another town or province" },
                       ] as const).map((option) => {
                         const selected = area === option.value;
@@ -579,36 +560,18 @@ export function BagClient() {
 
                   {area === "lusaka" ? (
                     <>
-                      <div className="rounded-2xl border border-sand-200 p-4">
-                        <p className="text-sm font-semibold text-ink-950">Your exact location</p>
-                        <p className="text-xs text-ink-700">Search for your area or use your current location, then put the pin on your gate or building.</p>
-                        {site.googleMapsApiKey ? (
-                          <div className="mt-3">
-                            <LocationPicker
-                              apiKey={site.googleMapsApiKey}
-                              value={delivery.latitude !== undefined && delivery.longitude !== undefined ? { latitude: delivery.latitude, longitude: delivery.longitude } : undefined}
-                              onChange={pickOnMap}
-                            />
-                          </div>
-                        ) : null}
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className={`btn h-10 px-4 ${site.googleMapsApiKey ? "border border-sand-300 bg-white text-ink-950 hover:bg-sand-50" : "bg-brand-600 text-white hover:bg-brand-700"}`}>
-                            <LocateFixed className="h-4 w-4" aria-hidden="true" />
-                            {locationLoading ? "Finding you…" : "Use my current location"}
-                          </button>
-                        </div>
-                        {delivery.latitude !== undefined && delivery.longitude !== undefined ? (
-                          <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-800"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Location set</p>
-                        ) : null}
-                        {locationMessage ? <p className="mt-1 text-xs leading-5 text-ink-700" role="status">{locationMessage}</p> : null}
-                      </div>
-
-                      <DeliveryFeeNotice preview={feePreview} loading={feeLoading} signedIn={Boolean(token)} located={delivery.latitude !== undefined} />
-
                       <div>
-                        <label htmlFor="delivery-address" className="field-label">House, street or landmark <span className="font-normal text-ink-700">(optional)</span></label>
-                        <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="e.g. House 12, blue gate, near Arcades" autoComplete="street-address" />
+                        <label htmlFor="delivery-address" className="field-label">Delivery address</label>
+                        <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="e.g. House 12, Chelstone, blue gate near Total" autoComplete="street-address" required />
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline">
+                            <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                            {locationLoading ? "Finding you…" : "Share my current location with the rider (optional)"}
+                          </button>
+                          {locationMessage ? <span className="text-ink-700" role="status">{locationMessage}</span> : null}
+                        </div>
                       </div>
+                      <DeliveryFeeNotice preview={feePreview} loading={feeLoading} signedIn={Boolean(token)} />
                     </>
                   ) : null}
 
@@ -701,7 +664,7 @@ export function BagClient() {
           ) : null}
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-ink-700">Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</dt><dd className="font-medium">{formatPrice(total)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-ink-700">{deliveryMethod === "pickup" ? "Collection" : "Delivery"}{priced?.night ? <span className="text-xs"> · night rate</span> : null}</dt><dd className={`text-right font-medium ${deliveryFee === null || deliveryNeedsConfirmation ? "text-ink-700" : ""}`}>{deliverySummary}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-700">{deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd className={`text-right font-medium ${deliveryFee === null || deliveryNeedsConfirmation ? "text-ink-700" : ""}`}>{deliverySummary}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-700">Service fee</dt><dd className="font-medium">{formatPrice(serviceFee)}</dd></div>
             <div className="flex items-baseline justify-between border-t border-sand-200 pt-3"><dt className="text-base font-semibold">Total</dt><dd className="text-xl font-semibold">{formatPrice(grandTotal)}</dd></div>
           </dl>
@@ -718,34 +681,17 @@ export function BagClient() {
   );
 }
 
-/** The Lusaka delivery fee for the pinned spot, or the price list until we have one. */
-function DeliveryFeeNotice({ preview, loading, signedIn, located }: { preview: DeliveryQuote | null; loading: boolean; signedIn: boolean; located: boolean }) {
-  const { lusakaDayFee, lusakaNightFee, dayStartsAt, nightStartsAt, freeDeliveryFrom } = site.delivery;
-  const priceList = `${formatShortPrice(lusakaDayFee)} from ${dayStartsAt} to ${nightStartsAt}, ${formatShortPrice(lusakaNightFee)} from ${nightStartsAt} to ${dayStartsAt}. Free on orders of ${formatShortPrice(freeDeliveryFrom)} or more.`;
-
-  if (preview?.classification === "outside_lusaka") {
-    return <AuthMessage tone="neutral">This pin is outside Lusaka. {preview.message || OUTSIDE_LUSAKA_NOTICE}</AuthMessage>;
-  }
-  if (preview) {
-    const free = Number(preview.deliveryFee || 0) === 0;
-    const Icon = preview.night ? Moon : Sun;
-    return (
-      <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4" role="status" aria-live="polite">
-        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
-        <p className="text-sm text-ink-900">
-          <span className="block font-semibold text-ink-950">{free ? "Free delivery" : `Delivery fee ${formatPrice(preview.deliveryFee)}`}</span>
-          {free ? `Your order is ${formatShortPrice(freeDeliveryFrom)} or more.` : preview.night ? `Night rate, ${nightStartsAt} to ${dayStartsAt}.` : `Day rate, ${dayStartsAt} to ${nightStartsAt}.`}
-        </p>
-      </div>
-    );
-  }
+/** The Lusaka delivery fee, once the backend has priced it. */
+function DeliveryFeeNotice({ preview, loading, signedIn }: { preview: DeliveryQuote | null; loading: boolean; signedIn: boolean }) {
+  const fee = Number(preview?.deliveryFee || 0);
+  const text = preview
+    ? fee === 0 ? "Free delivery" : `Delivery ${formatPrice(fee)}`
+    : loading ? "Working out your delivery fee…"
+      : signedIn ? "You'll see your delivery fee on the next step." : "You'll see your delivery fee after you sign in.";
   return (
-    <div className="flex items-start gap-3 rounded-2xl bg-sand-50 p-4 text-sm text-ink-800" role="status" aria-live="polite">
-      <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-ink-700" aria-hidden="true" />
-      <p>
-        <span className="block font-semibold text-ink-950">{loading && located && signedIn ? "Working out your delivery fee…" : "Lusaka delivery"}</span>
-        {priceList}{!signedIn && located ? " You'll see your exact fee after you sign in." : ""}
-      </p>
-    </div>
+    <p className="flex items-center gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-semibold text-ink-950" role="status" aria-live="polite">
+      <Truck className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+      {text}
+    </p>
   );
 }

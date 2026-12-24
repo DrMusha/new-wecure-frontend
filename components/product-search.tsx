@@ -2,8 +2,9 @@
 
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { MessageCircle, Search, X } from "lucide-react";
 import { getProductSuggestions, type ProductSuggestion } from "@/lib/backend";
+import { whatsappProductRequest } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { ProductImage } from "@/components/product-image";
 
@@ -120,7 +121,15 @@ export function ProductSearch({ defaultValue = "", compact = false, id = "produc
       {isOpen && query.trim().length >= MIN_SEARCH_LENGTH ? (
         <div id={listboxId} role="listbox" aria-label="Product suggestions" className="absolute z-[60] mt-2 max-h-80 w-full overflow-y-auto rounded-2xl border border-ink-900/10 bg-white p-1.5 shadow-xl">
           {loading ? <p className="px-3 py-3 text-sm text-ink-900/55">Finding products…</p> : null}
-          {!loading && suggestions.length === 0 ? <p className="px-3 py-3 text-sm text-ink-900/55">No matches yet. Search the full catalog instead.</p> : null}
+          {!loading && suggestions.length === 0 ? (
+            <div className="px-3 py-3">
+              <div className="flex items-start gap-3">
+                <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+                <p className="text-sm leading-5 text-ink-800">This product might not be on our website but could be available in store. Contact us directly on WhatsApp to ask for it.</p>
+              </div>
+              <a href={whatsappProductRequest(query.trim())} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Ask on WhatsApp</a>
+            </div>
+          ) : null}
           {!loading && suggestions.map((product, index) => (
             <Link key={product.id} id={`${listboxId}-${index}`} role="option" aria-selected={activeIndex === index} href={`/products/${product.id}`} onClick={() => setIsOpen(false)} className={cn("flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-ink-900 hover:bg-brand-50 hover:text-brand-700", activeIndex === index && "bg-brand-50 text-brand-700")}>
               <span className="flex min-w-0 items-center gap-3">
