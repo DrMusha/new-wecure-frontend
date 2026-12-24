@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthRegisterClient } from "@/components/auth-register-client";
+import { preloadGoogleSignIn } from "@/lib/google-sign-in";
 
 export const metadata: Metadata = {
   title: "Create an account",
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function RegisterPage() {
+  preloadGoogleSignIn();
   return (
     <Suspense fallback={<div className="min-h-screen bg-sand-50/60" />}>
       <AuthRegisterClient />
