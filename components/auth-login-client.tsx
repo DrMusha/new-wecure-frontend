@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { login } from "@/lib/backend";
 import { saveAuthSession } from "@/lib/session";
+import { site } from "@/lib/site";
 import { safeInternalPath } from "@/lib/checkout-resume";
 import { authErrorKind, authHref, friendlyAuthError } from "@/lib/auth-errors";
 
@@ -60,6 +62,7 @@ export function AuthLoginClient() {
       nextPath={nextPath}
       email={email.trim() || undefined}
     >
+      <GoogleSignIn nextPath={nextPath} />
       <form className="space-y-5" onSubmit={handleSubmit}>
         {notice ? <AuthMessage tone="success">{notice}</AuthMessage> : null}
         <div>
@@ -78,7 +81,7 @@ export function AuthLoginClient() {
           {signedIn ? "Signed in. Taking you back…" : pending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-sm text-ink-700">
-          Used Google or GitHub to sign in before? <Link href={authHref("/auth/reset", { next: nextPath, email: email.trim() })} className="font-medium text-brand-700 hover:underline">Set a password</Link> with the same email to keep your account.
+          Used {site.googleClientId ? "GitHub" : "Google or GitHub"} to sign in before? <Link href={authHref("/auth/reset", { next: nextPath, email: email.trim() })} className="font-medium text-brand-700 hover:underline">Set a password</Link> with the same email to keep your account.
         </p>
         <p className="flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure, encrypted sign-in</p>
       </form>

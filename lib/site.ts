@@ -22,6 +22,8 @@ export const site = {
   provinces: ["Central", "Copperbelt", "Eastern", "Luapula", "Lusaka", "Muchinga", "Northern", "North-Western", "Southern", "Western"],
   /** Browser key for the delivery map, restricted to the site's domains in Google Cloud. */
   googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+  /** Google sign-in shows only when this is set. The backend needs the same value as GOOGLE_CLIENT_ID. */
+  googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
   branches: [
     { name: "Avondale", address: "Great East & Acacia Roads, Lusaka" },
     { name: "Chalala", address: "Joe Chibangu Road, next to Buffalo Park" },

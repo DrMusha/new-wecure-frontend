@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { AuthFormShell } from "@/components/auth-form-shell";
 import { AuthMessage } from "@/components/auth-message";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { register } from "@/lib/backend";
 import { saveAuthSession } from "@/lib/session";
 import { safeInternalPath } from "@/lib/checkout-resume";
@@ -68,6 +69,7 @@ export function AuthRegisterClient() {
       nextPath={nextPath}
       email={email.trim() || undefined}
     >
+      <GoogleSignIn nextPath={nextPath} />
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div>
           <label htmlFor="register-name" className="field-label">Full name</label>

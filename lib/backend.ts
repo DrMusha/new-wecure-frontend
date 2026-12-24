@@ -374,6 +374,14 @@ export function login(email: string, password: string) {
   }).then(normalizeAuthResult);
 }
 
+/** `credential` is the ID token from Google's sign-in button. */
+export function loginWithGoogle(credential: string) {
+  return request<RawAuthResult>("/api/v1/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  }).then(normalizeAuthResult);
+}
+
 export function register(payload: { name: string; email: string; password: string }) {
   return request<RawAuthResult>("/api/v1/auth/register", {
     method: "POST",

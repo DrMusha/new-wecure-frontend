@@ -67,11 +67,14 @@ so the deployment can be reproduced on another server.
    NEXT_PUBLIC_SITE_URL=https://staging.wecurepharmacy.com
    NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false
    NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<browser key restricted to WeCure domains>
+   NEXT_PUBLIC_GOOGLE_CLIENT_ID=<OAuth web client ID, same as the backend's GOOGLE_CLIENT_ID>
    ```
 
    Set `NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=true` only when the backend has card payments
    switched on (see the backend's `docs/card-payments.md`). Without a Maps key the bag still works,
    but Lusaka customers can only type an address or use "Use my current location", without the map.
+   Google sign-in shows only with a client ID, and the site's address must be an authorised
+   JavaScript origin on that client in Google Cloud.
    Every `NEXT_PUBLIC_*` value is visible to visitors and is fixed at build time, so a change
    needs `npm run verify` (or `npm run build`) and a service restart.
 
@@ -261,7 +264,7 @@ before the shop is built with the `www` address.
 
 3. **Build the shop for `www`.** In `/srv/wecure-frontend/app/.env` set
    `NEXT_PUBLIC_SITE_URL=https://www.wecurepharmacy.com`, allow `www.wecurepharmacy.com` on the
-   Google Maps key, then run `npm run verify`, restart the service and check it on staging.
+   Google Maps key and as an authorised JavaScript origin of the Google sign-in client, then run `npm run verify`, restart the service and check it on staging.
 
 4. **Swap the two sites** in the Caddyfile, then validate and reload as in step 2:
 
