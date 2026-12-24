@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { BadgeCheck, ChevronDown, FileText, Lock, MessageCircle, Package, Phone, ShieldCheck, Store, Tag, Truck } from "lucide-react";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 import { BackToResults } from "@/components/navigation/back-link";
@@ -42,7 +42,12 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 export default async function ProductPage({ params }: ProductPageProps) {
   const { id } = await params;
   const product = await loadProduct(id);
-  if (!product) notFound();
+  if (!product) {
+    // The old site listed a category's products at /products/<category id>.
+    const category = await getCategory(id).catch(() => null);
+    if (category?.id) permanentRedirect(`/categories/${category.id}`);
+    notFound();
+  }
 
   const [category, related, popular] = await Promise.all([
     product.categoryId ? getCategory(product.categoryId).catch(() => null) : Promise.resolve(null),

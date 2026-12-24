@@ -239,53 +239,87 @@ sudo -u wecure-frontend git -C /srv/wecure-frontend/app checkout main
 sudo -u wecure-frontend git -C /srv/wecure-frontend/app pull --ff-only
 ```
 
-## Production cutover (later, after staging approval)
+## Production cutover: www to the new shop, old site to staging
 
-Do not perform this merely because a staging deployment succeeds. First obtain
-approval, verify all required user flows on staging, and back up the Caddyfile:
+Get approval first, and verify the required user flows on staging. The order matters: pages built
+on the server call the backend through `NEXT_PUBLIC_SITE_URL`, so `www` must serve `/backend`
+before the shop is built with the `www` address.
 
-```bash
-sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-frontend-cutover
-sudo nano /etc/caddy/Caddyfile
-```
+1. **Release the code** (backend first, then the shop). The backend must include bcrypt password
+   support, or customers of the old site can't sign in with their passwords.
 
-Replace the current `www.wecurepharmacy.com` reverse proxy to port `3010` with:
+2. **Give `www` a backend route.** Back up the Caddyfile, then add the `/backend/*` block to the
+   existing `www.wecurepharmacy.com` site and leave its proxy to `3010` in place. Visitors see no change.
 
-```caddyfile
-www.wecurepharmacy.com {
-    handle /backend/* {
-        uri strip_prefix /backend
-        reverse_proxy 127.0.0.1:8080
-    }
+   ```bash
+   sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-frontend-cutover
+   sudo nano /etc/caddy/Caddyfile
+   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   sudo systemctl reload caddy
+   curl --fail https://www.wecurepharmacy.com/backend/ready
+   ```
 
-    handle {
-        reverse_proxy 127.0.0.1:3011
-    }
-}
+3. **Build the shop for `www`.** In `/srv/wecure-frontend/app/.env` set
+   `NEXT_PUBLIC_SITE_URL=https://www.wecurepharmacy.com`, allow `www.wecurepharmacy.com` on the
+   Google Maps key, then run `npm run verify`, restart the service and check it on staging.
 
-wecurepharmacy.com {
-    redir https://www.wecurepharmacy.com{uri} permanent
-}
-```
+4. **Swap the two sites** in the Caddyfile, then validate and reload as in step 2:
 
-Validate and reload without stopping Caddy:
+   ```caddyfile
+   www.wecurepharmacy.com {
+       handle /backend/* {
+           uri strip_prefix /backend
+           reverse_proxy 127.0.0.1:8080
+       }
 
-```bash
-sudo caddy fmt --overwrite /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-sudo systemctl reload caddy
-curl -I https://www.wecurepharmacy.com
-curl --fail https://www.wecurepharmacy.com/backend/ready
-```
+       handle {
+           reverse_proxy 127.0.0.1:3011
+       }
+   }
 
-If the cutover must be reverted, restore the saved Caddyfile, validate it, and
-reload Caddy:
+   wecurepharmacy.com {
+       redir https://www.wecurepharmacy.com{uri} permanent
+   }
+
+   staging.wecurepharmacy.com {
+       # Lipila may still call this address for payments started before the swap.
+       handle /backend/* {
+           uri strip_prefix /backend
+           reverse_proxy 127.0.0.1:8080
+       }
+
+       # Card payments started before the swap return here.
+       handle /checkout/* {
+           redir https://www.wecurepharmacy.com{uri} temporary
+       }
+
+       handle {
+           header X-Robots-Tag "noindex, nofollow"
+           reverse_proxy 127.0.0.1:3010
+       }
+   }
+   ```
+
+5. **Move the backend's links to `www`.** In `/root/wecure-backend/.env` change the host in
+   `APP_BASE_URL`, `ALLOWED_ORIGIN`, `LIPILA_CALLBACK_URL` and `LIPILA_CARD_RETURN_URL`, then run
+   `sudo deploy-wecure-backend`. Update the webhook address in the Lipila portal too.
+
+6. **Old site on staging.** If its `.env` sets `AUTH_URL` or `NEXTAUTH_URL`, change it to the staging
+   address and restart it. Google and GitHub sign-in there also need the staging callback address.
+   If the old site uses the live database, orders placed on it are real, and prices must be
+   changed only in the new admin.
+
+To go back, restore the saved Caddyfile, validate it, and reload Caddy. The new shop's `/backend`
+route on `staging` keeps working either way:
 
 ```bash
 sudo cp -a /etc/caddy/Caddyfile.before-frontend-cutover /etc/caddy/Caddyfile
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 sudo systemctl reload caddy
 ```
+
+That file has no `/backend` route on `www`, so also set `NEXT_PUBLIC_SITE_URL` and the backend
+addresses from step 5 back to staging, then rebuild the shop and redeploy the backend.
 
 Keep the old frontend service on port `3010` until the new production frontend
 has been stable for an agreed period. Decommissioning it is a separate, planned

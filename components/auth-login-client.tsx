@@ -77,6 +77,9 @@ export function AuthLoginClient() {
         <Button type="submit" disabled={pending || signedIn}>
           {signedIn ? "Signed in. Taking you back…" : pending ? "Signing in…" : "Sign in"}
         </Button>
+        <p className="text-center text-sm text-ink-700">
+          Used Google or GitHub to sign in before? <Link href={authHref("/auth/reset", { next: nextPath, email: email.trim() })} className="font-medium text-brand-700 hover:underline">Set a password</Link> with the same email to keep your account.
+        </p>
         <p className="flex items-center justify-center gap-1.5 text-xs text-ink-700"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure, encrypted sign-in</p>
       </form>
     </AuthFormShell>
