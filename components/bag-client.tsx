@@ -26,6 +26,7 @@ import {
 import { getAuthToken, getAuthUser } from "@/lib/session";
 import { clearCheckoutResume, getCheckoutResume, resumeCheckoutStep, saveCheckoutResume } from "@/lib/checkout-resume";
 import { ArrowLeft, ArrowRight, FileText, LocateFixed, Lock, MessageCircle, Minus, Phone, Plus, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { LocationPicker, type PickedLocation } from "@/components/location-picker";
 import { ProductImage } from "@/components/product-image";
 import { PaymentBadges } from "@/components/payment-badges";
 import { cartSubtotal } from "@/lib/money";
@@ -70,8 +71,8 @@ const emptyDelivery: DeliveryState = {
 
 const OUTSIDE_LUSAKA_NOTICE = `Delivery charges for locations outside Lusaka vary between ${site.delivery.outsideLusakaRange} depending on your location. A member of the WeCure Pharmacy team will contact you shortly to confirm your delivery charges before processing your order.`;
 
-/** What checkout saved as the address when it asked for a map pin instead. */
-const OLD_PIN_ONLY_ADDRESS = "Pinned location on the map";
+/** Saved as the profile's address when the customer pinned the map and typed nothing. */
+const PIN_ONLY_ADDRESS = "Pinned location on the map";
 
 /** The delivery address saved to the customer's profile, in the backend's shape. */
 function savedDeliveryDetails(delivery: DeliveryState, area: DeliveryArea) {
@@ -88,7 +89,7 @@ function savedDeliveryDetails(delivery: DeliveryState, area: DeliveryArea) {
     };
   }
   return {
-    address,
+    address: address || PIN_ONLY_ADDRESS,
     city: "Lusaka",
     state: "Lusaka",
     country: "Zambia",
@@ -118,6 +119,7 @@ export function BagClient() {
   const [pending, setPending] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
+  const [mapVersion, setMapVersion] = useState(0);
   const [activeStep, setActiveStep] = useState<ActiveCheckoutStep>("bag");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   // The step this visit started on. Steps after it were pushed into browser history,
@@ -199,7 +201,7 @@ export function BagClient() {
     getDeliveryDetails(token)
       .then((details) =>
         setDelivery((current) => ({
-          address: current.address || (details.address === OLD_PIN_ONLY_ADDRESS ? "" : details.address) || "",
+          address: current.address || (details.address === PIN_ONLY_ADDRESS ? "" : details.address) || "",
           city: current.city || details.city || "",
           state: current.state || details.state || "",
           country: current.country === "Zambia" ? details.country || current.country : current.country,
@@ -256,6 +258,24 @@ export function BagClient() {
     );
   }
 
+  const pickOnMap = useCallback((location: PickedLocation) => {
+    setDelivery((current) => ({
+      ...current,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      address: current.address.trim() || !location.label ? current.address : location.label,
+    }));
+    setQuote(null);
+    setLocationMessage("Pin added.");
+  }, []);
+
+  function removePin() {
+    setDelivery((current) => ({ ...current, latitude: undefined, longitude: undefined }));
+    setMapVersion((version) => version + 1);
+    setQuote(null);
+    setLocationMessage(null);
+  }
+
   function chooseArea(next: DeliveryArea) {
     setArea(next);
     setQuote(null);
@@ -307,8 +327,8 @@ export function BagClient() {
         setError("Tell us whether you're in Lusaka so we can work out delivery.");
         return;
       }
-      if (area === "lusaka" && !delivery.address.trim()) {
-        setError("Enter your delivery address so we know where to bring your order.");
+      if (area === "lusaka" && !delivery.address.trim() && delivery.latitude === undefined) {
+        setError("Enter your delivery address or pin it on the map so we know where to bring your order.");
         return;
       }
       if (area === "outside" && (!delivery.state.trim() || !delivery.district.trim())) {
@@ -406,7 +426,7 @@ export function BagClient() {
           : formatPrice(deliveryFee);
   const deliveryAddressText = area === "outside"
     ? [delivery.address.trim(), delivery.district.trim(), delivery.state.trim()].filter(Boolean).join(", ")
-    : `${delivery.address.trim()}, Lusaka`;
+    : `${delivery.address.trim() || "Pinned location"}, Lusaka`;
 
   if (cart.length === 0 && !pending) {
     return (
@@ -562,13 +582,29 @@ export function BagClient() {
                     <>
                       <div>
                         <label htmlFor="delivery-address" className="field-label">Delivery address</label>
-                        <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="e.g. House 12, Chelstone, blue gate near Total" autoComplete="street-address" required />
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <Input id="delivery-address" value={delivery.address} onChange={(e) => setDelivery((prev) => ({ ...prev, address: e.target.value }))} placeholder="e.g. House 12, Chelstone, blue gate near Total" autoComplete="street-address" />
+                      </div>
+                      <div className="rounded-2xl border border-sand-200 p-4">
+                        <p className="text-sm font-semibold text-ink-950">Pin your location <span className="font-normal text-ink-700">(optional)</span></p>
+                        <p className="text-xs text-ink-700">A pin helps our rider find you. You can skip this if your address is clear.</p>
+                        {site.googleMapsApiKey ? (
+                          <div className="mt-3">
+                            {/* A new key after "Remove pin" starts the map again without one. */}
+                            <LocationPicker
+                              key={mapVersion}
+                              apiKey={site.googleMapsApiKey}
+                              value={delivery.latitude !== undefined && delivery.longitude !== undefined ? { latitude: delivery.latitude, longitude: delivery.longitude } : undefined}
+                              onChange={pickOnMap}
+                            />
+                          </div>
+                        ) : null}
+                        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                           <button type="button" onClick={useCurrentLocation} disabled={locationLoading} className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline">
                             <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
-                            {locationLoading ? "Finding you…" : "Share my current location with the rider (optional)"}
+                            {locationLoading ? "Finding you…" : "Use my current location"}
                           </button>
                           {locationMessage ? <span className="text-ink-700" role="status">{locationMessage}</span> : null}
+                          {delivery.latitude !== undefined ? <button type="button" onClick={removePin} className="font-semibold text-ink-700 underline hover:text-ink-950">Remove pin</button> : null}
                         </div>
                       </div>
                       <DeliveryFeeNotice preview={feePreview} loading={feeLoading} signedIn={Boolean(token)} />

@@ -66,10 +66,12 @@ so the deployment can be reproduced on another server.
    BACKEND_PROXY_TARGET=http://127.0.0.1:8080
    NEXT_PUBLIC_SITE_URL=https://staging.wecurepharmacy.com
    NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=false
+   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<browser key restricted to WeCure domains>
    ```
 
    Set `NEXT_PUBLIC_CARD_PAYMENTS_ENABLED=true` only when the backend has card payments
-   switched on (see the backend's `docs/card-payments.md`).
+   switched on (see the backend's `docs/card-payments.md`). Without a Maps key the bag still works,
+   but Lusaka customers can only type an address or use "Use my current location", without the map.
    Every `NEXT_PUBLIC_*` value is visible to visitors and is fixed at build time, so a change
    needs `npm run verify` (or `npm run build`) and a service restart.
 

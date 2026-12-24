@@ -20,6 +20,8 @@ export const site = {
     outsideLusakaRange: "K35 to K99",
   },
   provinces: ["Central", "Copperbelt", "Eastern", "Luapula", "Lusaka", "Muchinga", "Northern", "North-Western", "Southern", "Western"],
+  /** Browser key for the delivery map, restricted to the site's domains in Google Cloud. */
+  googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
   branches: [
     { name: "Avondale", address: "Great East & Acacia Roads, Lusaka" },
     { name: "Chalala", address: "Joe Chibangu Road, next to Buffalo Park" },
