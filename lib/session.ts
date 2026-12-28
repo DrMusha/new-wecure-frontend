@@ -36,6 +36,11 @@ export function getAuthToken() {
   return window.localStorage.getItem(AUTH_TOKEN_KEY);
 }
 
+export function getRefreshToken() {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(AUTH_REFRESH_KEY);
+}
+
 export function getAuthUser() {
   if (typeof window === "undefined") return null;
   const value = window.localStorage.getItem(AUTH_USER_KEY);

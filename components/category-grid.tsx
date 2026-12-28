@@ -22,7 +22,7 @@ export async function CategoryGrid() {
         </Link>
       </div>
 
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
+      <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
         {visible.map((category) => {
           const Icon = getCategoryIcon(category.name);
           return (
@@ -39,7 +39,7 @@ export async function CategoryGrid() {
                   )}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold leading-5 text-ink-950 sm:text-[15px]">{category.name}</span>
+                  <span className="block hyphens-auto break-words text-sm font-semibold leading-5 text-ink-950 sm:text-[15px]">{category.name}</span>
                   <span className="mt-0.5 hidden text-xs text-ink-700 sm:block">Shop now</span>
                 </span>
               </Link>

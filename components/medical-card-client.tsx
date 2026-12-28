@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Activity, AlertTriangle, Check, ChevronLeft, HeartPulse, Lock, MessageCircle, Pill, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { AuthMessage } from "@/components/auth-message";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { createMedicalCard, getMedicalCard, logBloodPressure, logSugarLevel, type MedicalCard } from "@/lib/backend";
+import { customerError } from "@/lib/customer-errors";
 import { site } from "@/lib/site";
 import { getAuthToken, getAuthUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -39,6 +41,7 @@ const updateLink = `${site.whatsapp}?text=${encodeURIComponent("Hi WeCure, I'd l
 export function MedicalCardClient() {
   const [card, setCard] = useState<MedicalCard | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   async function load() {
     const token = getAuthToken();
@@ -46,8 +49,11 @@ export function MedicalCardClient() {
     try {
       const item = await getMedicalCard(token);
       setCard(item && (item.id || item.userId) ? item : null);
-    } catch {
-      setCard(null);
+      setLoadError(null);
+    } catch (error) {
+      // Only offer a new card when there really is none, never because loading failed.
+      if (error instanceof Error && /^not found/i.test(error.message)) setCard(null);
+      else setLoadError(customerError(error, "We couldn't load your health card. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -62,6 +68,17 @@ export function MedicalCardClient() {
       <div className="space-y-4" aria-busy="true" aria-label="Loading your health card">
         <div className="h-48 animate-pulse rounded-2xl bg-white" />
         <div className="h-64 animate-pulse rounded-2xl bg-white" />
+      </div>
+    );
+  }
+
+  if (loadError && !card) {
+    return (
+      <div className="space-y-4">
+        <AuthMessage tone="error">{loadError}</AuthMessage>
+        {getAuthToken()
+          ? <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn-secondary">Try again</button>
+          : <Link href="/auth/login?next=/medical-card" className="btn-primary">Sign in</Link>}
       </div>
     );
   }
@@ -182,8 +199,9 @@ function Readings({ card, onLogged }: { card: MedicalCard; onLogged: () => void 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
-  const sugarLogs = [...(card.sugarLevelLogs || [])].reverse().slice(0, 6);
-  const bpLogs = [...(card.bloodPressureLogs || [])].reverse().slice(0, 6);
+  // The backend sends the latest reading first.
+  const sugarLogs = (card.sugarLevelLogs || []).slice(0, 6);
+  const bpLogs = (card.bloodPressureLogs || []).slice(0, 6);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -201,8 +219,8 @@ function Readings({ card, onLogged }: { card: MedicalCard; onLogged: () => void 
       }
       setMessage({ tone: "success", text: "Reading saved." });
       onLogged();
-    } catch {
-      setMessage({ tone: "error", text: "We couldn't save that reading. Please check the numbers and try again." });
+    } catch (error) {
+      setMessage({ tone: "error", text: customerError(error, "We couldn't save that reading. Please check the numbers and try again.") });
     } finally {
       setSaving(false);
     }
@@ -357,8 +375,8 @@ function HealthCardSetup({ onCreated }: { onCreated: (card: MedicalCard) => void
       const saved = await createMedicalCard(token, { ...form, birthDate: new Date(form.birthDate).toISOString() });
       onCreated(saved);
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch {
-      setError("We couldn't save your health card. Please check your details and try again.");
+    } catch (saveError) {
+      setError(customerError(saveError, "We couldn't save your health card. Please check your details and try again."));
     } finally {
       setSaving(false);
     }

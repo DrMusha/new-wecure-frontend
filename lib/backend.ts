@@ -1,5 +1,5 @@
 import { getApiBaseUrl } from "@/lib/config";
-import type { AuthUser } from "@/lib/session";
+import { clearAuthSession, getAuthToken, getRefreshToken, saveAuthSession, type AuthUser } from "@/lib/session";
 
 type ApiEnvelope<T> = {
   success?: boolean;
@@ -13,16 +13,22 @@ async function request<T>(
   init?: RequestInit & { token?: string | null },
 ): Promise<T> {
   const { token, headers, ...rest } = init ?? {};
-  const hasBody = rest.body !== undefined && rest.body !== null;
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+  // The browser sets the content type of a file upload itself.
+  const hasJsonBody = typeof rest.body === "string";
+  const send = (accessToken?: string | null) => fetch(`${getApiBaseUrl()}${path}`, {
     ...rest,
     headers: {
-      ...(hasBody ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(hasJsonBody ? { "Content-Type": "application/json" } : {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(headers ?? {}),
     },
     cache: "no-store",
   });
+  let response = await send(token);
+  if (response.status === 401 && token) {
+    const renewed = await renewAccessToken(token);
+    if (renewed) response = await send(renewed);
+  }
 
   const text = await response.text();
   let payload: unknown = null;
@@ -54,6 +60,45 @@ async function request<T>(
   }
 
   return payload as T;
+}
+
+let renewal: Promise<string | null> | null = null;
+
+/**
+ * Access tokens last a day. This gets a new one with the 30-day refresh token, so customers
+ * stay signed in. Returns null when they have to sign in again.
+ */
+function renewAccessToken(expired: string): Promise<string | null> {
+  const current = getAuthToken();
+  if (current && current !== expired) return Promise.resolve(current);
+  // Several requests can fail together; they share one renewal.
+  renewal ??= requestNewTokens().finally(() => { renewal = null; });
+  return renewal;
+}
+
+async function requestNewTokens(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearAuthSession();
+    return null;
+  }
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: refreshToken }),
+    cache: "no-store",
+  }).catch(() => null);
+  if (!response) return null;
+  if (!response.ok) {
+    // Only a refused token ends the session. A busy server is worth another try later.
+    if (response.status === 401 || response.status === 404) clearAuthSession();
+    return null;
+  }
+  const payload = normalizeEnvelope<RawAuthResult>(await response.json().catch(() => null));
+  const result = payload.data ? normalizeAuthResult(payload.data) : null;
+  if (!result?.accessToken) return null;
+  saveAuthSession({ accessToken: result.accessToken, refreshToken: result.refreshToken || undefined });
+  return result.accessToken;
 }
 
 type NormalizedEnvelope<T> = {
@@ -188,6 +233,9 @@ export type Order = {
   status?: string;
   amount?: number;
   merchandiseSubtotal?: number;
+  /** Rewards credit used on this order. */
+  loyaltyCredit?: number;
+  /** Percentage discount on orders placed before credit could be spent. */
   loyaltyDiscount?: number;
   loyaltyDiscountRate?: number;
   deliveryFee?: number;
@@ -300,8 +348,26 @@ export type Product = {
   updatedAt?: string;
 };
 
-export type LoyaltyEntry = { id: string; orderNumber: string; orderTotal: number; rate: number; credit: number; createdAt: string };
-export type LoyaltySummary = { availableCredit: number; entries: LoyaltyEntry[] };
+export type LoyaltyEntry = {
+  id: string;
+  type?: "earned" | "spent" | "refunded" | "adjustment" | string;
+  orderId?: string;
+  orderNumber: string;
+  orderTotal: number;
+  rate: number;
+  /** Negative when credit was used or taken off. */
+  credit: number;
+  reason?: string;
+  createdAt: string;
+};
+export type LoyaltySummary = {
+  availableCredit: number;
+  /** What can be used at checkout now. */
+  spendableCredit?: number;
+  entries: LoyaltyEntry[];
+};
+export type PopularLink = { kind: "product" | "category"; id: string; label: string };
+export type DeliveryInfo = { freeDeliveryAt: number; serviceFee: number };
 export type Review = { id: string; orderId: string; productId: string; rating: number; comment: string; verifiedPurchase: boolean; createdAt: string };
 
 export type ProductSuggestion = {
@@ -320,6 +386,22 @@ export type ProductPage = {
 
 export function listCategories() {
   return request<unknown[]>("/api/v1/categories").then(normalizeCategories);
+}
+
+/** The "Popular" shortcuts staff chose. `configured` is false until they save them once. */
+export function getPopularLinks() {
+  return request<{ configured: boolean; items: PopularLink[] }>("/api/v1/popular");
+}
+
+/** Delivery prices anyone can see before they sign in. */
+export function getDeliveryInfo() {
+  return request<DeliveryInfo>("/api/v1/delivery-info");
+}
+
+export function uploadPrescription(token: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return request<{ id: string }>("/api/v1/prescriptions", { method: "POST", token, body: form });
 }
 
 export function listProducts(params?: Record<string, string | number | boolean | undefined>) {
@@ -439,6 +521,8 @@ export function createOrder(
     prescription?: string;
     prescriptionId?: string;
     deliveryQuoteId?: string;
+    /** Pay for the products with rewards credit first. */
+    useCredit?: boolean;
   },
 ) {
   return request<Order>("/api/v1/orders", {
@@ -729,7 +813,7 @@ export function subscribeToPaymentStatus(
   const connect = async () => {
     try {
       const response = await fetch(`${getApiBaseUrl()}/api/v1/payments/${paymentId}/events`, {
-        headers: { Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+        headers: { Accept: "text/event-stream", Authorization: `Bearer ${getAuthToken() || token}` },
         cache: "no-store",
         signal: controller.signal,
       });

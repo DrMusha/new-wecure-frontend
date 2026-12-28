@@ -120,3 +120,8 @@ export function formatOrderDate(date?: string, long = false) {
 export function orderLabel(order: Order) {
   return order.orderNumber || order.id.slice(-8).toUpperCase();
 }
+
+/** Deliveries in Lusaka have a promised time; other places are arranged by phone. */
+export function isLusakaDelivery(order: Pick<Order, "deliveryMethod" | "deliveryClassification">) {
+  return order.deliveryClassification === "lusaka" && order.deliveryMethod !== "pickup";
+}

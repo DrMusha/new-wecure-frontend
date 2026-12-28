@@ -10,6 +10,7 @@ import { OrderStatusPill } from "@/components/account/order-status-pill";
 import { createReview, getOrder, type Order } from "@/lib/backend";
 import { canPay, formatOrderDate, getOrderStage, isPaid, isPickup, itemCount, orderLabel, stageHeadline } from "@/lib/order-status";
 import { formatPrice, site } from "@/lib/site";
+import { customerError } from "@/lib/customer-errors";
 import { getAuthToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -112,6 +113,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
               <div className="flex justify-between gap-3"><dt className="text-ink-700">{pickup ? "Pickup" : "Delivery"}</dt><dd className="text-ink-950">{order.deliveryFee ? formatPrice(order.deliveryFee) : pickup ? "Free" : "Confirmed by our team"}</dd></div>
               {order.serviceFee ? <div className="flex justify-between gap-3"><dt className="text-ink-700">Service fee</dt><dd className="text-ink-950">{formatPrice(order.serviceFee)}</dd></div> : null}
               {order.loyaltyDiscount ? <div className="flex justify-between gap-3 text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+              {order.loyaltyCredit ? <div className="flex justify-between gap-3 text-emerald-700"><dt>Rewards credit</dt><dd>−{formatPrice(order.loyaltyCredit)}</dd></div> : null}
               <div className="flex justify-between gap-3 border-t border-sand-200 pt-2 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
             </dl>
             <div className={cn("mt-4 flex items-start gap-2.5 rounded-xl p-3 text-sm", paid ? "bg-emerald-50 text-emerald-800" : stage === "cancelled" ? "bg-sand-100 text-ink-800" : "bg-amber-50 text-amber-900")}>
@@ -175,7 +177,7 @@ function ItemsCard({ order, token, canReview }: { order: Order; token: string | 
       setMessages((current) => ({ ...current, [productId]: { tone: "success", text: "Thank you. Your review is published." } }));
       setOpenReview(null);
     } catch (reviewError) {
-      setMessages((current) => ({ ...current, [productId]: { tone: "error", text: reviewError instanceof Error ? reviewError.message : "We couldn't submit your review." } }));
+      setMessages((current) => ({ ...current, [productId]: { tone: "error", text: customerError(reviewError, "We couldn't submit your review.") } }));
     } finally {
       setSubmitting(null);
     }

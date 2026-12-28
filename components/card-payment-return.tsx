@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, LoaderCircle, TriangleAlert, XCircle } from "lucide-react";
-import { formatPrice } from "@/lib/site";
-import { getPayment, subscribeToPaymentStatus, type Payment } from "@/lib/backend";
+import { CheckCircle2, LoaderCircle, TriangleAlert, Truck, XCircle } from "lucide-react";
+import { formatPrice, site } from "@/lib/site";
+import { isLusakaDelivery } from "@/lib/order-status";
+import { getOrder, getPayment, subscribeToPaymentStatus, type Payment } from "@/lib/backend";
 import { friendlyPaymentFailure } from "@/lib/payment-ui";
 import { getAuthToken } from "@/lib/session";
 
 export function CardPaymentReturn() {
   const [payment, setPayment] = useState<Payment | null>(null);
+  const [lusakaDelivery, setLusakaDelivery] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stop = useRef<(() => void) | null>(null);
 
@@ -30,6 +32,13 @@ export function CardPaymentReturn() {
     return () => { active = false; stop.current?.(); };
   }, []);
 
+  const paidOrderId = payment?.status === "successful" ? payment.orderId : undefined;
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token || !paidOrderId) return;
+    getOrder(token, paidOrderId).then((order) => setLusakaDelivery(isLusakaDelivery(order))).catch(() => undefined);
+  }, [paidOrderId]);
+
   const status = payment?.status;
   const success = status === "successful";
   const failed = status === "failed";
@@ -49,6 +58,9 @@ export function CardPaymentReturn() {
             ? `${friendlyPaymentFailure(payment?.failureMessage, "card")} No money was taken, and your order is still saved.`
             : error || "We're waiting for your bank's answer. This usually takes a few seconds, so keep this page open."}
       </p>
+      {success && lusakaDelivery ? (
+        <p className="mx-auto mt-5 flex max-w-sm items-center gap-3 rounded-xl bg-brand-50 p-4 text-left text-base font-semibold text-ink-950"><Truck className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {site.delivery.lusakaPromise}</p>
+      ) : null}
       {payment?.referenceId ? <p className="mt-3 text-xs text-ink-700">Payment reference {payment.referenceId}</p> : null}
       <div className="mx-auto mt-6 grid max-w-sm gap-2">
         {success ? (

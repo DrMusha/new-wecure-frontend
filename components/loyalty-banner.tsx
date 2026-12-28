@@ -27,7 +27,7 @@ export function LoyaltyBanner() {
         <div>
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><Gift className="h-5 w-5" aria-hidden="true" /></span>
           <h2 className="mt-4 text-2xl font-semibold leading-tight">Earn up to 2.9% back on every delivered order.</h2>
-          <p className="mt-2 text-sm leading-6 text-plum-100">WeCure Rewards is free and automatic. Your credit grows with every order.</p>
+          <p className="mt-2 text-sm leading-6 text-plum-100">WeCure Rewards is free and automatic. Use your credit to pay for your next order.</p>
         </div>
         <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold">See how rewards work <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden="true" /></span>
       </Link>

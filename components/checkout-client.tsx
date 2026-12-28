@@ -8,6 +8,8 @@ import { AuthMessage } from "@/components/auth-message";
 import { PaymentPanel } from "@/components/payment-panel";
 import { SectionMessage } from "@/components/section-message";
 import { getOrder, type Order } from "@/lib/backend";
+import { customerError } from "@/lib/customer-errors";
+import { isLusakaDelivery } from "@/lib/order-status";
 import { getAuthToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +37,7 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
     }
     getOrder(token, orderId)
       .then(setOrder)
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load this order."))
+      .catch((err) => setError(customerError(err, "We couldn't load this order. Please try again.")))
       .finally(() => setLoading(false));
   }, [orderId, token]);
 
@@ -74,7 +76,7 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
   }
 
   if (!order) {
-    return <SectionMessage title="Order not found" description="We could not find this order." />;
+    return <SectionMessage title="We couldn't open this order" description={error || "We could not find this order."} action={{ href: "/orders", label: "My orders" }} />;
   }
 
   const subtotal = Number(order.merchandiseSubtotal ?? (order.items || []).reduce((sum, item) => sum + item.price * item.quantity, 0));
@@ -94,6 +96,7 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
         </ul>
         <dl className="mt-3 space-y-1.5 border-t border-sand-200 pt-3 text-sm">
           {order.loyaltyDiscount ? <div className="flex justify-between text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+          {order.loyaltyCredit ? <div className="flex justify-between text-emerald-700"><dt>Rewards credit</dt><dd>−{formatPrice(order.loyaltyCredit)}</dd></div> : null}
           <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee > 0 ? formatPrice(fee) : order.deliveryClassification === "outside_lusaka" ? "To be confirmed" : "Free"}</dd></div>
           {order.serviceFee ? <div className="flex justify-between"><dt className="text-ink-700">Service fee</dt><dd>{formatPrice(order.serviceFee)}</dd></div> : null}
           <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
@@ -111,7 +114,7 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
             description="Your order is saved. Delivery outside Lusaka usually costs K35 to K99 depending on where you are. A WeCure team member will contact you to confirm the fee, then you can pay here or from My orders in one step."
           />
         ) : (
-          <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} />
+          <PaymentPanel orderId={order.id} amount={order.amount} orderNumber={order.orderNumber} lusakaDelivery={isLusakaDelivery(order)} />
         )}
       </div>
 
@@ -145,6 +148,7 @@ export function CheckoutClient({ orderId }: CheckoutClientProps) {
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-ink-700">Subtotal</dt><dd>{formatPrice(subtotal)}</dd></div>
             {order.loyaltyDiscount ? <div className="flex justify-between text-emerald-700"><dt>Rewards discount</dt><dd>−{formatPrice(order.loyaltyDiscount)}</dd></div> : null}
+            {order.loyaltyCredit ? <div className="flex justify-between text-emerald-700"><dt>Rewards credit</dt><dd>−{formatPrice(order.loyaltyCredit)}</dd></div> : null}
             <div className="flex justify-between"><dt className="text-ink-700">{order.deliveryMethod === "pickup" ? "Collection" : "Delivery"}</dt><dd>{fee > 0 ? formatPrice(fee) : order.deliveryClassification === "outside_lusaka" ? "To be confirmed" : "Free"}</dd></div>
             {order.serviceFee ? <div className="flex justify-between"><dt className="text-ink-700">Service fee</dt><dd>{formatPrice(order.serviceFee)}</dd></div> : null}
             <div className="flex items-baseline justify-between border-t border-sand-200 pt-3"><dt className="text-base font-semibold">Total to pay</dt><dd className="text-xl font-semibold">{formatPrice(order.amount)}</dd></div>

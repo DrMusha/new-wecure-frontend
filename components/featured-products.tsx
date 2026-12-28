@@ -27,7 +27,7 @@ async function FrontPageSections() {
   ]);
   const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
   const sections = [
-    { eyebrow: "Save today", title: "On offer", href: "/products", products: offers.filter((product) => discountPercent(product) > 0).slice(0, PER_SECTION) },
+    { eyebrow: "Save today", title: "PROMOTIONS AND DISCOUNTS", href: "/products", products: offers.filter((product) => discountPercent(product) > 0).slice(0, PER_SECTION) },
     { eyebrow: "Popular right now", title: "Fast movers", href: "/products", products: fastMovers },
     { eyebrow: "For every home", title: "Everyday essentials", href: "/products?featured=true", products: essentials },
   ].filter((section) => section.products.length > 0);

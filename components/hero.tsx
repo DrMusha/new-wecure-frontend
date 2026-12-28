@@ -1,16 +1,9 @@
+import { Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { BadgeCheck, Lock, MessageCircle, Truck } from "lucide-react";
+import { PopularLinks } from "@/components/popular-links";
 import { HomepageProductSearch } from "@/components/homepage-product-search";
 import { site } from "@/lib/site";
-
-const quickSearches = [
-  { label: "Pain relief", href: "/products?search=pain" },
-  { label: "Vitamins", href: "/products?search=vitamin" },
-  { label: "Cold & flu", href: "/products?search=flu" },
-  { label: "Baby care", href: "/products?search=baby" },
-  { label: "Diabetes", href: "/products?search=diabet" },
-];
 
 const assurances = [
   { icon: BadgeCheck, label: "Genuine, pharmacist-checked medicines" },
@@ -35,14 +28,9 @@ export function Hero() {
 
           <HomepageProductSearch />
 
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 scrollbar-none sm:flex-wrap sm:overflow-visible">
-            <span className="shrink-0 self-center text-sm text-ink-700">Popular:</span>
-            {quickSearches.map((item) => (
-              <Link key={item.label} href={item.href} className="shrink-0 rounded-full border border-sand-200 bg-white px-3 py-1.5 text-sm font-medium text-ink-800 transition hover:border-brand-300 hover:text-brand-700">
-                {item.label}
-              </Link>
-            ))}
-          </div>
+          <Suspense fallback={<div className="mt-4 h-[2.625rem]" />}>
+            <PopularLinks />
+          </Suspense>
 
           {/* Photo for phones and tablets; the large layout shows it beside the text. */}
           <div className="relative mt-6 aspect-[16/10] overflow-hidden rounded-3xl bg-brand-100 sm:aspect-[2/1] lg:hidden">

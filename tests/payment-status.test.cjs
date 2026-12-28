@@ -8,7 +8,7 @@ const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../lib/b
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function load(fetch) {
  const timeouts = new Map(), intervals = new Map(); let id = 0;
- const context = { exports: {}, require: () => ({getApiBaseUrl: () => "https://test.invalid"}), fetch, AbortController, AbortSignal, TextDecoder,
+ const context = { exports: {}, require: () => ({getApiBaseUrl: () => "https://test.invalid", getAuthToken: () => null}), fetch, AbortController, AbortSignal, TextDecoder,
   setTimeout: fn => { timeouts.set(++id,fn); return id; }, clearTimeout: id => timeouts.delete(id),
   setInterval: fn => { intervals.set(++id,fn); return id; }, clearInterval: id => intervals.delete(id),
  };

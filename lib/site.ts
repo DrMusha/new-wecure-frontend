@@ -18,6 +18,8 @@ export const site = {
   delivery: {
     serviceFee: 6,
     outsideLusakaRange: "K35 to K99",
+    /** Shown after payment, for deliveries in Lusaka only. The payment email says the same. */
+    lusakaPromise: "Your order will be delivered in less than 24 hours.",
   },
   provinces: ["Central", "Copperbelt", "Eastern", "Luapula", "Lusaka", "Muchinga", "Northern", "North-Western", "Southern", "Western"],
   /** Browser key for the delivery map, restricted to the site's domains in Google Cloud. */

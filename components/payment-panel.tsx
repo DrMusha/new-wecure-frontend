@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, CreditCard, LoaderCircle, Lock, RefreshCw, Smartphone, XCircle } from "lucide-react";
-import { formatPrice } from "@/lib/site";
+import { Check, CheckCircle2, CreditCard, LoaderCircle, Lock, RefreshCw, Smartphone, Truck, XCircle } from "lucide-react";
+import { customerError } from "@/lib/customer-errors";
+import { formatPrice, site } from "@/lib/site";
 import { detectNetwork, formatMobileNumber, friendlyPaymentFailure, isCompleteMobileNumber } from "@/lib/payment-ui";
 import { AuthMessage } from "@/components/auth-message";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ type PaymentPanelProps = {
   orderId: string;
   amount?: number;
   orderNumber?: string;
+  /** Shows the Lusaka delivery promise after payment. */
+  lusakaDelivery?: boolean;
 };
 
 type PaymentForm = {
@@ -72,7 +75,7 @@ type PaymentMethod = "mobile_money" | "card";
 
 const cardPaymentsEnabled = process.env.NEXT_PUBLIC_CARD_PAYMENTS_ENABLED === "true";
 
-export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps) {
+export function PaymentPanel({ orderId, amount, orderNumber, lusakaDelivery }: PaymentPanelProps) {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -165,7 +168,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
         }
       },
       (streamError) => {
-        setError(streamError.message);
+        setError(customerError(streamError, "We couldn't check your payment. Please try again."));
       },
     );
   }
@@ -208,7 +211,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
       }
       setMessage(pendingPayment ? "Still waiting for approval on your phone." : "Payment status is up to date.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not refresh payments.");
+      setError(customerError(err, "We couldn't check your payment. Please try again."));
     } finally {
       setRefreshing(false);
     }
@@ -268,7 +271,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
       trackPayment(payment);
     } catch (err) {
       setPending(false);
-      setError(err instanceof Error ? err.message : "We couldn't start the payment. Please check your number and try again.");
+      setError(customerError(err, "We couldn't start the payment. Please check your number and try again."));
     }
   }
 
@@ -294,7 +297,7 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
   const otherMethod: PaymentMethod = paymentMethod === "card" ? "mobile_money" : "card";
 
   if (isSuccessful) {
-    return <PaymentSuccess orderId={orderId} orderNumber={orderNumber} payment={latestPayment} amount={amount} />;
+    return <PaymentSuccess orderId={orderId} orderNumber={orderNumber} payment={latestPayment} amount={amount} lusakaDelivery={lusakaDelivery} />;
   }
 
   if (isProcessing) {
@@ -334,8 +337,6 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
 
       <h2 id="payment-heading" className="text-lg font-semibold text-ink-950">{lastFailed ? "Try again" : "How would you like to pay?"}</h2>
       <p className="mt-1 text-sm text-ink-700">Your order is saved. Pay now and our pharmacists start preparing it.</p>
-
-      {error ? <div className="mt-4"><AuthMessage tone="error">{error}</AuthMessage></div> : null}
 
       <form id="payment-form" className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5" onSubmit={handleSubmit} noValidate>
         <fieldset className={`grid min-w-0 gap-3 ${cardPaymentsEnabled ? "sm:grid-cols-2" : ""}`}>
@@ -414,6 +415,8 @@ export function PaymentPanel({ orderId, amount, orderNumber }: PaymentPanelProps
             </div>
           )}
         </div>
+
+        {error ? <AuthMessage tone="error">{error}</AuthMessage> : null}
 
         <div className="hidden md:block">
           <Button type="submit" className="h-12 w-full text-base"><Lock className="h-4 w-4" aria-hidden="true" /> Pay {total}</Button>
@@ -517,12 +520,15 @@ function CardHandover({ payment, amount, error, onBack, refreshing }: { payment:
   );
 }
 
-function PaymentSuccess({ orderId, orderNumber, payment, amount }: { orderId: string; orderNumber?: string; payment: Payment | null; amount?: number }) {
+function PaymentSuccess({ orderId, orderNumber, payment, amount, lusakaDelivery }: { orderId: string; orderNumber?: string; payment: Payment | null; amount?: number; lusakaDelivery?: boolean }) {
   return (
     <section className="card p-5 text-center sm:p-8" role="status">
       <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 className="h-11 w-11" aria-hidden="true" /></span>
       <h2 className="mt-5 text-2xl font-semibold text-ink-950">Payment received</h2>
       <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink-700">Thank you. {formatPrice(amount)} paid for order <span className="font-semibold text-ink-950">{orderNumber || orderId}</span>. Our pharmacists are preparing it now.</p>
+      {lusakaDelivery ? (
+        <p className="mx-auto mt-5 flex max-w-sm items-center gap-3 rounded-xl bg-brand-50 p-4 text-left text-base font-semibold text-ink-950"><Truck className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {site.delivery.lusakaPromise}</p>
+      ) : null}
       <div className="mx-auto mt-5 max-w-sm rounded-xl bg-emerald-50 p-4 text-left text-sm leading-6 text-emerald-950">
         <p className="font-semibold">What happens next</p>
         <p>We&apos;ll keep you updated by email and phone, and you can follow every step from your order page.</p>
